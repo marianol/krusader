@@ -1,5 +1,3 @@
-	.setcpu "65C02"
-	.feature labels_without_colons
 ; KRUSADER - An Editor/Assembler/Disassembler for the Replica 1
 
 ; 65C02 version 1.3 - 24 December, 2007
@@ -17,6 +15,14 @@
 ;	- minimonitor does not include tracing 
 ;	- 49 bytes free
 
+; ****************************************
+; Updated to assemble with the ca65 toolchain (cc65): local labels
+; converted to @labels, .ascii to .byte, .start removed, and a few
+; zero-page expressions adjusted. No functional changes to the code.
+; Updated by Mariano Luna - https://github.com/marianol
+; ****************************************
+	.setcpu "65C02"
+	.feature labels_without_colons
 APPLE1  =1
 INROM	=1
 TABTOSPACE = 1
@@ -24,21 +30,21 @@ UNK_ERR_CHECK = 0
 
 MINIMONITOR = INROM & 1
 BRKAS2 = 1		; if 1, BRK will assemble to two $00 bytes
-			; if set, then minimonitor will work unchanged 
-			; for both hardware and software interrupts
+				; if set, then minimonitor will work unchanged 
+				; for both hardware and software interrupts
 
-	.if INROM
+.if INROM
 	.org $F000
-	.else
+.else
 	.org $7100
-	.endif
+.endif
 	; .start MAIN
 	
-	.if INROM	
+.if INROM
 MONTOR	=ESCAPE
-	.ELSE
+.ELSE
 MONTOR	=$FF1F
-	.endif
+.endif
 
 ; Constants
 
@@ -149,7 +155,7 @@ LSYMTL	=$EC		; address of the local symbol table
 LSYMTH	=$ED
 NLSYM	=$EE		; number of local symbols
 
-	.if MINIMONITOR
+.if MINIMONITOR
 ; these 7 locations must be contiguous
 REGS	=$F0
 SAVP	=REGS
@@ -157,7 +163,7 @@ SAVS	=$F1
 SAVY	=$F2
 SAVX	=$F3
 SAVA	=$F4
-	.endif
+.endif
 CURPCL	=$F5		; Current PC
 CURPCH	=$F6
 
@@ -185,21 +191,21 @@ PCH	=CURPCH
 ; ****************************************
 
 MAIN	
-	.if INROM
+.if INROM
 	LDA #$03
 	STA CODEH
 	LDA #$20
 	STA SRCSTH
 	LDA #$7C
 	STA TABLEH
-	.else
+.else
 	LDA #$03
 	STA CODEH
 	LDA #$1D
 	STA SRCSTH
 	LDA #$6D
 	STA TABLEH
-	.endif
+.endif
 	LDX #MSGSZ
 @NEXT	LDA MSG-1,X
 	JSR OUTCH
@@ -374,11 +380,11 @@ LIST			; L 	- list all
 	JSR PRNTLN
 	JSR UPDTCL
 	LDA KBDRDY
-	.if APPLE1
+.if APPLE1
 	BPL @NEXT
-	.else
+.else
 	BEQ @NEXT
-	.endif
+.endif
 	LDA KBD
 @RET	RTS
 	
@@ -685,11 +691,11 @@ NEXTCH			; Check for valid character in A
 			; Also allows direct entry to appropriate location
 			; Flag success with C flag
 	JSR GETCH
-	.if TABTOSPACE
+.if TABTOSPACE
 	CMP #$09	; is it a tab?
 	BNE @SKIP
 	LDA #SP
-	.endif
+.endif
 @SKIP	CMP #SP		; valid ASCII range is $20 to $5D
 	BPL CHANM	; check alpha numeric entries
 	TAY
@@ -1005,13 +1011,13 @@ SHWERR			; Show message for error with id in Y
 	DEX
 	BNE @NEXT
 	TYA
-	.if UNK_ERR_CHECK
+.if UNK_ERR_CHECK
 	BEQ @SKIP
 	CPY #MAXERR+1
 	BCC @SHOW	; If error code valid, show req'd string
 @UNKWN	LDY #UNKERR	; else show unknown error
  	BEQ @SKIP
- 	.endif
+.endif
 @SHOW	CLC
 	TXA		; sets A to zero
 @ADD	ADC #EMSGSZ
@@ -1019,11 +1025,11 @@ SHWERR			; Show message for error with id in Y
 	BNE @ADD
 	TAY
 @SKIP	LDX #EMSGSZ	
-	.if UNK_ERR_CHECK
+.if UNK_ERR_CHECK
 @LOOP	LDA ERRMSG,Y
-	.else
+.else
 @LOOP	LDA ERRMSG-EMSGSZ,Y
-	.endif
+.endif
 	JSR OUTCH
 	INY
 	DEX
@@ -1138,11 +1144,11 @@ MKOBJC			; MNE is in CURMNE, addr mode is in CURADM
 	ADC #<($1-$10)	; carry is set
 @SKIP	ADC #$30-1	; carry is set
 @DONE	JSR DOBYTE	; we have the object code
-	.IF BRKAS2
+.IF BRKAS2
 	CMP #$00
 	BNE @MKARG
 	JSR DOBYTE
-	.ENDIF
+.ENDIF
 @MKARG			; where appropriate, the arg value is in LVALL,H
 			; copy to ARGS and null terminate
 	TXA		; quick check for X=0
@@ -2128,11 +2134,11 @@ DSMBL
 	;BNE .DSMBL2	; * Yes, loop.  Else DSMBL 20th
 	
 	LDA KBDRDY	; Now disassemble until key press
-	.if APPLE1
+.if APPLE1
 	BPL @DSMBL2
-	.else
+.else
 	BEQ @DSMBL2
-	.endif
+.endif
 	LDA KBD
 
 INSTDSP	JSR PRPC	; Print PCL,H
@@ -2645,9 +2651,9 @@ EMSGSZ	=$03		; The size of the error message strings
 ERPRSZ	=$05		; The size of the error prefix string
 ERRPRE	.byte " :RRE"
 ERRMSG
-	.if UNK_ERR_CHECK
+.if UNK_ERR_CHECK
 	.byte "UNK"
-	.endif
+.endif
 	.byte "MNE"
 	.byte "ADD"
 	.byte "SYN"
@@ -2658,7 +2664,7 @@ MSGSZ = $21
 MSG	.byte "3.1 NESSEW NEK YB 20C56 REDASURK",CR
 
 
-	.if MINIMONITOR
+.if MINIMONITOR
 ; ****************************************
 ;      		MINIMONITOR
 ; A simple monitor to allow viewing and
@@ -2680,15 +2686,15 @@ DEBUG
 	STA SAVP
 	CLD
 	PLA
-	.if !BRKAS2
+.if !BRKAS2
 	SEC
 	SBC #$1	
-	.endif
+.endif
 	STA PCL
 	PLA
-	.if !BRKAS2
+.if !BRKAS2
 	SBC #$0
-	.endif
+.endif
 	STA PCH
 @SKIP	TSX
 	STX SAVS
@@ -2750,7 +2756,7 @@ DOCMD	LDX #$FE
 	STA REGS-1,Y
 	SEC
 	BCS SHOW
-	.endif
+.endif
 	
 ; ****************************************
 ; I/O routines
@@ -2762,10 +2768,10 @@ PRDASH
 	
 ; ****************************************
 	
-	.if MINIMONITOR
+.if MINIMONITOR
 GETCH1	JSR GETCH
 	JMP OUTCH
-	.endif
+.endif
 
 ; ****************************************
 
@@ -2796,23 +2802,23 @@ OUTSP
 	
 CRLF			; Go to a new line.
 	LDA #CR		; "CR"
-	.if APPLE1
+.if APPLE1
 	JMP OUTCH
-	.else
+.else
 	JSR OUTCH
 	LDA #LF		; "LF" - is this needed for the Apple 1?
 	JMP OUTCH
-	.endif
+.endif
 
 GETCH   		; Get a character from the keyboard.
 	LDA KBDRDY
-	.if APPLE1
+.if APPLE1
 	BPL GETCH
 	LDA KBD
 	AND #INMASK
-	.else
+.else
 	BEQ GETCH
-	.endif
+.endif
 	RTS
 	
 ;-------------------------------------------------------------------------
@@ -2824,7 +2830,7 @@ GETCH   		; Get a character from the keyboard.
 ;
 ;-------------------------------------------------------------------------
 
-	.if INROM
+.if INROM
 
 BSA1		=     '_';$08		; backspace
 
@@ -2963,7 +2969,7 @@ MOD8CHK         LDA     XAML          ;  If address MOD 8 = 0 start new line
                 AND     #$07
                 BPL     NXTPRNT       ;  Always taken.
 	
-	.if APPLE1
+.if APPLE1
 ; Apple 1 I/O values
 KBD     =$D010		; Apple 1 Keyboard character read.
 KBDRDY  =$D011		; Apple 1 Keyboard data waiting when negative.
@@ -2985,7 +2991,7 @@ OUTCH	BIT DSP         ;  DA bit (B7) cleared yet?
         BMI OUTCH       ;  No! Wait for display ready
         STA DSP         ;  Output character. Sets DA
         RTS
-	.else
+.else
 IOMEM	=$E000
 PUTCH	=IOMEM+1
 KBD	=IOMEM+4
@@ -3006,20 +3012,20 @@ PRHEX	AND #$0F	; Print 1 hex digit
 	ADC #$06
 OUTCH	STA PUTCH
 	RTS  
-	.ENDIF	
+.ENDIF
 	
-	.if MINIMONITOR
+.if MINIMONITOR
 	.res $FFFA-*	; INTERRUPT VECTORS
 	.WORD $0F00
 	.WORD RESET
 	.WORD DEBUG
-	.ENDIF
-	.ELSE
+.ENDIF
+.ELSE
 ; Apple 1 I/O values
 OUTCH	=$FFEF		; Apple 1 Echo
 PRHEX	=$FFE5		; Apple 1 Echo
 OUTHEX	=$FFDC		; Apple 1 Print Hex Byte Routine
 KBD     =$D010		; Apple 1 Keyboard character read.
 KBDRDY  =$D011		; Apple 1 Keyboard data waiting when negative.
-	.ENDIF	; inrom
+.ENDIF	; inrom
 	
