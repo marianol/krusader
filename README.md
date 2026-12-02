@@ -1,3 +1,20 @@
+# KRUSADER ca65 port
+
+Both source files (`Krusader 1.3 65C02.asm` and `krusader 1.3.asm`) were updated by [Mariano Luna](https://github.com/marianol) to assemble with the [cc65](https://cc65.github.io/) toolchain (`ca65`/`ld65`) instead of the Kowalski assembler. The generated code is unchanged: both builds are byte-identical to the Krusader half (last 4 KB) of the ROM images in `ROM/`.
+
+See [CA65_PORT.md](CA65_PORT.md) for the list of source changes.
+
+Building (requires `ca65` and `ld65` on the PATH):
+
+    ./build.sh          # 65C02 version (default)
+    ./build.sh 6502     # NMOS 6502 version
+
+Output goes to `out/` (`krusader-65c02.bin` or `krusader-6502.bin`). `krusader.cfg` is the linker configuration (4 KB ROM at `$F000`). Only the `INROM=1` configuration was verified.
+
+---
+
+# Original README
+
 # Ken's Rather Useless Symbolic Assembly Development Environment for the Replica 1
 _(c) 2009 Ken Wessen_
 
