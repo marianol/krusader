@@ -2,7 +2,7 @@
 
 Both source files (`Krusader 1.3 65C02.asm` and `krusader 1.3.asm`) were updated by [Mariano Luna](https://github.com/marianol) to assemble with the [cc65](https://cc65.github.io/) toolchain (`ca65`/`ld65`) instead of the Kowalski assembler. The generated code is unchanged: both builds are byte-identical to the Krusader half (last 4 KB) of the ROM images in `ROM/`.
 
-See [CA65_PORT.md](CA65_PORT.md) for the list of source changes.
+See [CA65_PORT.md](CA65_PORT.md) for the list of source changes, and [PORTING.md](PORTING.md) for the zero page map and platform dependencies (useful when moving to other 6502 SBCs).
 
 Building (requires `ca65` and `ld65` on the PATH):
 
