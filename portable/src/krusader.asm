@@ -65,6 +65,7 @@ SHELL:                          ; Loops forever
         CLD                     ; just incase
         LDA #$00
         STA PRFLAG
+        STA RUNFLAG             ; no program from Krusader is running now
         JSR FILBUF
         LDX #ARGS
         STX FRFLAG              ; set flags in SHELL
@@ -147,6 +148,10 @@ RUN:
         JSR ADDARG
         BEQ SHLERR
         JSR CRLF
+.if MINIMONITOR
+        LDA #$FF
+        STA RUNFLAG             ; a BRK from here on belongs to the mini-monitor
+.endif
         JMP (LVALL)             ; jump to the address
 
 ; ****************************************
@@ -2585,6 +2590,8 @@ GETCMD: JSR CRLF
         BNE GETCMD
         JMP MONTOR
 RESTOR: JSR CRLF
+        LDA #$FF
+        STA RUNFLAG             ; the resumed program is running again
         LDX SAVS
         TXS
         LDX SAVX
@@ -2602,8 +2609,7 @@ DOCMD:  LDX #$FE
         BNE @LOOP
         JSR BYT2HX
         STA REGS-1,Y
-        SEC
-        BCS SHOW
+        JMP SHOW                ; was SEC / BCS SHOW, which no longer reaches
 .endif
 
 ; ****************************************

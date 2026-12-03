@@ -75,6 +75,9 @@ NLSYM         = $EE             ; number of local symbols
 
 CURPCL        = $F5             ; Current PC
 CURPCH        = $F6
+RUNFLAG       = $F7             ; nonzero while a program started from Krusader (R or mini-monitor R) runs.
+                                ; Cleared on entry to the shell. A platform IRQ/BRK handler can test it
+                                ; to decide whether a BRK belongs to the mini-monitor (DEBUG).
 CODEH         = $F8             ; hi byte of code storage area (low is $00)
 TABLEH        = $F9             ; hi byte of symbol table area
 

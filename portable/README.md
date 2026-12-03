@@ -46,13 +46,30 @@ Create `platforms/<name>/` with three files.
 Krusader builds its blocking `GETCH` on top of `GETKEY`, and drops any line feed (`$0A`) it receives. The `LIST` and `D` commands call `GETKEY` once per line, so a key press stops them.
 
 **What the platform must do**
-- **Hardware initialisation.** Krusader never touches the hardware setup. A UART, PIA or any other device must be initialised before `MAIN` runs, by the platform's reset code.
-- **Start and vectors.** Reset must end up at `MAIN` (or in a monitor from which `MAIN` is started). The IRQ/BRK vector must point at `DEBUG`, so keep device interrupts disabled: any interrupt enters the mini-monitor as if it were a `BRK`.
+- **Hardware initialisation.** Krusader never touches the hardware setup. A UART, PIA or any other device must be initialised before `MAIN` runs, by the platform's own code.
+- **Starting Krusader.** Krusader's entry point is the label `MAIN`, at the start of the ROM image. The platform can point its RESET vector at `MAIN`, or leave RESET in a monitor or command interpreter and start Krusader from there, for example with `JMP $F000`, or `F000R` in WozMon as on the Apple 1. The only requirement is that the hardware is initialised first.
+- **IRQ/BRK.** Krusader's mini-monitor (`DEBUG`) is entered by a `BRK`. The platform is not forced to point its IRQ/BRK vector at it: Krusader keeps a flag in zero page, `RUNFLAG` ($F7), that is nonzero while a program started from Krusader is running (with the shell `R` command or the mini-monitor `R`). The shell clears it on entry. A platform handler that has its own IRQ/BRK work can test the flag and the B flag, and pass the `BRK` on to `DEBUG`. `DEBUG` expects A, X, Y and the stack exactly as they were at the `BRK`. A handler that works:
+
+        irq:    pha
+                txa
+                pha
+                tsx
+                lda $0103,x     ; the stacked P
+                and #$10        ; B flag: this is a BRK
+                beq hw_irq      ; a hardware interrupt, not a BRK
+                lda RUNFLAG
+                beq platform_brk ; a BRK, but not from a program started by Krusader
+                pla
+                tax
+                pla
+                jmp DEBUG       ; registers and stack as at the BRK
+
+  The flag is a hint. It is not set for a program started some other way (for example `300R` in WozMon), and a program that overwrites $F7 hides it. Without the flag, the platform can still point the vector straight at `DEBUG`, which is what the Apple 1 platform does. Device interrupts that are not handled by the platform must stay disabled, since `DEBUG` treats everything it receives as a `BRK`.
 - **Lowercase.** The input routines only accept upper case letters, so `GETKEY` must convert lowercase to uppercase.
 - **Backspace.** Krusader treats only `$08` (BS) as backspace. Terminals that send DEL (`$7F`) should be mapped to `$08` by `GETKEY`, or by the terminal settings. It is not done in Krusader to save code.
 - **End of line.** Enter must come in as `$0D` (CR).
 
-**`rom.asm`** is included at the end of `krusader.asm`. It holds whatever code the platform needs in the image (for example the monitor, a display driver, hardware initialisation, and the interrupt vectors, which must point `IRQ/BRK` at `DEBUG`). Put it in segments that `krusader.cfg` places at fixed addresses.
+**`rom.asm`** is included at the end of `krusader.asm`. It holds whatever code the platform needs in the image (for example the monitor, a display driver, hardware initialisation, and the interrupt vectors). Put it in segments that `krusader.cfg` places at fixed addresses.
 
 **`krusader.cfg`** is the ld65 configuration: where the ROM sits and its size, and the addresses of any fixed segments.
 
