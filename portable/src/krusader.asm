@@ -220,8 +220,8 @@ LIST:                           ; L     - list all
         BEQ @RET
         JSR PRNTLN
         JSR UPDTCL
-        IF_NO_KEY @NEXT
-        READ_KEY
+        JSR GETKEY              ; a key press stops the listing
+        BCC @NEXT
 @RET:   RTS
 
 ; ****************************************
@@ -1975,8 +1975,8 @@ DSMBL:
         ;DEC COUNT      ; Done first 19 instrs
         ;BNE .DSMBL2    ; * Yes, loop.  Else DSMBL 20th
 
-        IF_NO_KEY @DSMBL2       ; Now disassemble until key press
-        READ_KEY
+        JSR GETKEY              ; Now disassemble until key press
+        BCC @DSMBL2
 
 INSTDSP:
         JSR PRPC                ; Print PCL,H
@@ -2655,12 +2655,11 @@ CRLF:                           ; Go to a new line.
         LDA #LF                 ; "LF" - not needed on the Apple 1
 .endif
         JMP OUTCH
-GETCH:                          ; Get a character from the keyboard.
-        IF_NO_KEY GETCH
-        READ_KEY
-.if INMASK <> $FF
-        AND #INMASK
-.endif
+GETCH:                          ; Wait for a character from the keyboard. Line feeds are dropped.
+        JSR GETKEY
+        BCC GETCH
+        CMP #LF
+        BEQ GETCH
         RTS
 .if !WOZMON_IN_ROM              ; Without WozMon in ROM, provide the hex printing routines
 OUTHEX:                         ; Print 1 hex byte.

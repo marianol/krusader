@@ -27,22 +27,6 @@ BRKAS2        = 1               ; if 1, BRK will assemble to two $00 bytes
 OUTHEX        = $FFDC           ; WozMon PRBYTE: print A as two hex digits
 PRHEX         = $FFE5           ; WozMon PRHEX: print the low nibble of A as a hex digit
 .endif
-; ---------------------------------------------------------------------------
-; Keyboard access, built from the platform's KBD, KBDRDY and KBD_READY_NEG
-; ---------------------------------------------------------------------------
-.macro IF_NO_KEY target         ; Branch to target if no key is waiting
-        LDA KBDRDY
-.if KBD_READY_NEG
-        BPL target
-.else
-        BEQ target
-.endif
-.endmacro
-.macro READ_KEY                 ; Read the key waiting. Skipped if KBDRDY is the data register too
-.if KBD <> KBDRDY
-        LDA KBD
-.endif
-.endmacro
 ; Constants
 
 BS            = $08             ; backspace

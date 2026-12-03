@@ -20,13 +20,16 @@ TABLE_PAGE    = $7C             ; local/global symbol table boundary (globals gr
 WOZMON_IN_ROM = 1
 
 ; ---------------------------------------------------------------------------
-; Console I/O
+; Console I/O. The platform provides two routines and initialises its own hardware.
+;   OUTCH   Print the character in A. Waits until the device is ready.
+;           Must preserve A, X and Y.
+;   GETKEY  Non-blocking key read. Returns C=1 and the character in A if a key was
+;           pressed, or C=0 (A undefined) if not. Must preserve X and Y.
+;           It should convert lowercase to uppercase, return backspace as $08 (BS)
+;           and the end of line as $0D (CR). Line feeds are dropped by Krusader.
+; OUTCH is an address here because WozMon's ECHO is used. GETKEY is a label in rom.asm.
 ; ---------------------------------------------------------------------------
-OUTCH         = $FFEF           ; Routine that prints the character in A (WozMon ECHO)
-KBD           = $D010           ; Keyboard data register
-KBDRDY        = $D011           ; Keyboard status register
-KBD_READY_NEG = 1               ; 1: key ready when KBDRDY bit 7 is set. 0: when KBDRDY is nonzero
-INMASK        = $7F             ; Mask applied to characters read (Apple 1 keyboard sets bit 7). $FF for none
+OUTCH         = $FFEF           ; WozMon ECHO
 SEND_LF       = 0               ; 1: a new line sends CR+LF. 0: CR only (the Apple 1 display does the line feed)
 
 ; ---------------------------------------------------------------------------

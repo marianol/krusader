@@ -3,7 +3,19 @@
 ;   - the Woz Monitor, modified by Ken Wessen to support the mini-monitor
 ;     ! command, including the Apple 1 display driver (PIA)
 ;   - the interrupt vectors
-; The segments below are placed at fixed addresses by krusader.cfg.
+; GETKEY is the Apple 1 keyboard routine. The segments below are placed at fixed
+; addresses by krusader.cfg.
+; Apple 1 keyboard: PIA port A
+KBD           = $D010           ; Keyboard data. Bit 7 is always set
+KBDRDY        = $D011           ; Keyboard status. Bit 7 is set when a key is waiting
+GETKEY:                         ; Non-blocking key read: C=1 and A=key, or C=0 if none
+        CLC
+        LDA KBDRDY
+        BPL @DONE
+        LDA KBD
+        AND #$7F                ; Remove the keyboard strobe bit
+        SEC
+@DONE:  RTS
 ;-------------------------------------------------------------------------
 ;
 ;  The WOZ Monitor for the Apple 1
