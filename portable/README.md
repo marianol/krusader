@@ -18,6 +18,8 @@ A reformatted and restructured copy of `Krusader 1.3 65C02.asm`, being made easi
     │   └── krusader.cfg            ld65 memory layout (ROM address and size, fixed segments)
     └── out/<platform>/             build output (only the .bin is tracked)
 
+`platforms/apple1` is the original Replica 1 build. `platforms/template` is a generic example and a starting point for a new board.
+
 ## Building
 
 Requires `ca65` and `ld65` on the PATH.
@@ -30,7 +32,7 @@ Requires `ca65` and `ld65` on the PATH.
 
 ## Adding a platform
 
-Create `platforms/<name>/` with three files.
+Copy `platforms/template/` to `platforms/<name>/` and edit it. Its [README](platforms/template/README.md) walks through each file. In short, create `platforms/<name>/` with three files.
 
 **`platform.inc`** must define:
 
