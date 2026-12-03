@@ -2,7 +2,7 @@
 
 *by [Mariano Luna](https://github.com/marianol)*
 
-A reformatted and restructured copy of `Krusader 1.3 65C02.asm`, being made easier to port to other 6502 SBCs. The original files in the repository root are not changed by this work.
+A reformatted and restructured copy of `Krusader 1.3 65C02.asm` ((c) 2009 Ken Wessen), being made easier to port to other 6502 SBCs. The original files in the repository root are not changed by this work.
 
 ## Layout
 
@@ -18,7 +18,7 @@ A reformatted and restructured copy of `Krusader 1.3 65C02.asm`, being made easi
     │   └── krusader.cfg            ld65 memory layout (ROM address and size, fixed segments)
     └── out/<platform>/             build output (only the .bin is tracked)
 
-`platforms/apple1` is the original Replica 1 build. `platforms/template` is a generic example and a starting point for a new board.
+`platforms/apple1` is the original Replica 1 build. `platforms/simple6502` is for the [simple6502](https://github.com/marianol/simple6502) SBC, built into its ROM (it needs a BIOS update, see its README). `platforms/template` is a generic example and a starting point for a new board.
 
 ## Building
 

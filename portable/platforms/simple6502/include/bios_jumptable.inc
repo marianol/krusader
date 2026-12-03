@@ -1,0 +1,69 @@
+; simple6502 BIOS - Public Jump Table (ABI)
+;
+; Fixed entry-point addresses for the BIOS routines. External programs that run
+; on the simple6502 should call these addresses rather than the BIOS's internal 
+; labels, which move whenever the BIOS is rebuilt.
+;
+; The table lives at the start of ROM ($8000); each entry is a 3-byte JMP.
+;
+; CONTRACT: the table is APPEND-ONLY. Addresses here are frozen. New routines
+; are added at the end (next free slot). 
+;
+; Usage from an assembly program:
+;     .include "bios_jumptable.inc"
+;     lda #'A'
+;     jsr BIOS_SERIAL_OUT
+
+BIOS_JUMPTABLE = $8000              ; base address of the table
+
+BIOS_COLD_START     = BIOS_JUMPTABLE + 0*3   ; $8000 cold start / reset
+BIOS_MONITOR        = BIOS_JUMPTABLE + 1*3   ; $8003 enter WozMon
+BIOS_SERIAL_OUT     = BIOS_JUMPTABLE + 2*3   ; $8006 transmit A over serial
+BIOS_SERIAL_IN      = BIOS_JUMPTABLE + 3*3   ; $8009 receive byte (carry set if data in A)
+BIOS_SERIAL_STR     = BIOS_JUMPTABLE + 4*3   ; $800C transmit null-terminated string @ PTR_TX
+BIOS_SERIAL_HEX     = BIOS_JUMPTABLE + 5*3   ; $800F transmit A as two ASCII hex digits
+BIOS_OUT_CRLF       = BIOS_JUMPTABLE + 6*3   ; $8012 transmit CR + LF
+BIOS_SERIAL_POLL    = BIOS_JUMPTABLE + 7*3   ; $8015 receive byte, no echo (carry set if data in A)
+BIOS_BASIC_COLD     = BIOS_JUMPTABLE + 8*3   ; $8018 cold start MS BASIC (new program, memory cleared)
+BIOS_BASIC_WARM     = BIOS_JUMPTABLE + 9*3   ; $801B warm start MS BASIC (keeps the program and variables)
+BIOS_LOAD           = BIOS_JUMPTABLE + 10*3  ; $801E BASIC LOAD (stub for now, just RTS)
+BIOS_SAVE           = BIOS_JUMPTABLE + 11*3  ; $8021 BASIC SAVE (stub for now, just RTS)
+BIOS_GET_TOCKS      = BIOS_JUMPTABLE + 12*3  ; $8024 read the TOCKS jiffy clock: A = low, X = middle, Y = high byte
+; VIA port routines. The same convention in all four: X = VIA index (0 = VIA1), Y = port (0 = A, 1 = B).
+; Returns:
+; Carry clear = done/complete, set = failure (no such VIA, port is not 0 or 1).
+; BIOS_VIA_READ A = read value 
+BIOS_VIA_CONFIG     = BIOS_JUMPTABLE + 13*3 ; $8027 check VIA (X = VIA index), carry clear = found and initialized
+BIOS_VIA_SET_DDR    = BIOS_JUMPTABLE + 14*3 ; $802A set DDR (X = VIA index, Y = port 0/1, A = DDR pattern, 1 = output)
+BIOS_VIA_READ       = BIOS_JUMPTABLE + 15*3 ; $802D read port (X = VIA index, Y = port 0/1) -> returns A
+BIOS_VIA_WRITE      = BIOS_JUMPTABLE + 16*3 ; $8030 write port (X = VIA index, Y = port 0/1, A = data)
+BIOS_SERIAL_GETLINE = BIOS_JUMPTABLE + 17*3 ; $8033 read a line into IN_BUF (null-terminated). A = GETLINE_* flags (0 = defaults), returns Y = length (0..127)
+; BIOS_SERIAL_GETLINE option flags (pass in A, OR them together). Enter ends the line with CR, so set the
+; terminal to send CR or CR+LF: a terminal that sends only LF is not supported.
+GETLINE_NOECHO      = %10000000         ; bit 7: do not echo the typed characters (passwords)
+GETLINE_UPPER       = %01000000         ; bit 6: convert a-z to A-Z
+BIOS_SERIAL_NIBBLE  = BIOS_JUMPTABLE + 18*3 ; $8036 transmit the low nibble of A as one ASCII hex digit (A = the digit on return, X and Y preserved)
+BIOS_KRUSADER       = BIOS_JUMPTABLE + 19*3 ; $8039 start Krusader, the editor/assembler/disassembler (monitor command K)
+BIOS_WOZ_RUNLINE    = BIOS_JUMPTABLE + 20*3 ; $803C run the WozMon command line in IN_BUF (null-terminated). C=1 done, C=0 bad input. A, X, Y not preserved
+
+
+
+; Machine configuration byte, in zero page. One bit per peripheral: the BIOS sets it when it has
+; found and initialized the peripheral. 
+BIOS_MACHINE_CONFIG = $EA
+BIOS_CFG_SERIAL     = %00000001         ; bit 0: on board serial port (ACIA) initialized
+BIOS_CFG_VIA1       = %00000010         ; bit 1: VIA 1 found and initialized (the TOCKS clock runs)
+BIOS_CFG_VIA2       = %00000100         ; bit 2: VIA 2 (reserved, nothing sets it yet)
+; BRK vector, in zero page (2 bytes, low byte first). The IRQ handler jumps through it when the interrupt is a BRK.
+; A, X and Y are as they were at the BRK and the stack holds P, PCL and PCH on top. The reset points it at
+; an RTI, so a BRK is ignored until a program (such as Krusader) puts its own handler here.
+BIOS_BRK_VECTOR     = $EC
+
+; MS BASIC's own entry points, the two JMPs at the start of its ROM region
+; (basic/header.s, BASROM at $DC00 in simple6502.cfg). The jump table slots above
+; go there. basic/header.s checks at link time that BASIC really starts at these.
+BASIC_COLD_START    = $DC00            ; cold start
+BASIC_WARM_START    = $DC03            ; warm start (RESTART)
+; Krusader's entry point, the first bytes of its ROM region (krusader.cfg, KRUSADER at $CC00).
+; The jump table slot BIOS_KRUSADER goes there. Krusader checks at link time that it really starts here.
+KRUSADER_START      = $CC00
