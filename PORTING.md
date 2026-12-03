@@ -1,6 +1,8 @@
 # Porting notes: zero page map and platform dependencies
 *by [Mariano Luna](https://github.com/marianol)*
 
+> **Reference only.** These notes describe the original sources (`Krusader 1.3 65C02.asm` and `krusader 1.3.asm`, as ported to ca65). They are for anyone making changes based on the original files. The portable version (`Krusader 1.3P 65C02.asm` and its include files) has since been split up, so its layout, file names and defaults may differ from what is described here.
+
 Reference documentation for porting Krusader to other 6502 SBCs. Derived from `Krusader 1.3 65C02.asm` (INROM=1, APPLE1=1, MINIMONITOR=1); the NMOS source differs where noted. Names are the source's equates.
 This is a first draft and may have errors or omissions. This analysis was AI assisted.
 

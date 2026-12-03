@@ -8,7 +8,8 @@
 ;
 ; code is still work in progress
 ; - Updated to assemble with the ca65 toolchain (cc65)
-; - Source code reformatting for readability
+; - Source code reformatting for readability and labels now have colons
+;
 ; ****************************************
 
 ; === Original Header ===
@@ -26,17 +27,13 @@
 
 ; ****************************************
 
-        .setcpu "65C02"
-        .feature labels_without_colons
-APPLE1        = 1
-INROM         = 1
-TABTOSPACE    = 1
-UNK_ERR_CHECK = 0
+.setcpu "65C02"                         ; That's what we got bit the code is all NMOS 6502 compatible
+.debuginfo +
 
-MINIMONITOR   = INROM & 1
-BRKAS2        = 1               ; if 1, BRK will assemble to two $00 bytes
-                                ; if set, then minimonitor will work unchanged
-                                ; for both hardware and software interrupts
+.define VERSION "1.3P"                  ; Define the version number
+
+.include "defines-Krusader-P.asm"    ; Include HW Constants and Labels
+.include "zeropage-Krusader-P.asm"                   ; Zero page map 
 
 .if INROM
         .org $F000
@@ -46,156 +43,16 @@ BRKAS2        = 1               ; if 1, BRK will assemble to two $00 bytes
         ; .start MAIN
 
 .if INROM
-MONTOR        = ESCAPE
+        MONTOR        = ESCAPE
 .else
-MONTOR        = $FF1F
+        MONTOR        = $FF1F
 .endif
-
-; Constants
-
-BS            = $08             ; backspace
-SP            = $20             ; space
-CR            = $0D             ; carriage return
-LF            = $0A             ; line feed
-ESC           = $1B             ; escape
-INMASK        = $7F
-
-LNMSZ         = $03
-LBLSZ         = $06             ; labels are up to 6 characters
-MNESZ         = $03             ; mnemonics are always 3 characters
-ARGSZ         = $0E             ; arguments are up to 14 characters
-COMSZ         = $0A             ; comments fill the rest - up to 10 characters
-
-ENDLBL        = LNMSZ+LBLSZ+1
-ENDMNE        = ENDLBL+MNESZ+1
-ENDARG        = ENDMNE+ARGSZ+1
-ENDLN         = ENDARG+COMSZ+1
-
-SYMSZ         = $06             ; size of labels
-
-LINESZ        = $27             ; size of a line
-USESZ         = LINESZ-LNMSZ-1  ; usable size of a line
-CNTSZ         = COMM-LABEL-1    ; size of content in a line
-
-MAXSYM        = $20             ; at most 32 local symbols (256B) and
-MAXFRF        = $55             ; 85 forward references (896B)
-                                ; globals are limited by 1 byte index => max of 256 (2K)
-                                ; global symbol table grows downwards
-
-; Symbols used in source code
-
-IMV           = '#'             ; Indicates immediate mode value
-HEX           = '$'             ; Indicates a hex value
-OPEN          = '('             ; Open bracket for indirect addressing
-CLOSE         = ')'             ; Close bracket for indirect addressing
-PC            = '*'             ; Indicates PC relative addressing
-LOBYTE        = '<'             ; Indicates lo-byte of following word
-HIBYTE        = '>'             ; Indicates hi-byte of following word
-PLUS          = '+'             ; Plus in simple expressions
-MINUS         = '-'             ; Minus in simple expressions
-DOT           = '.'             ; Indicates a local label
-QUOTE         = '''             ; delimits a string
-COMMA         = ','
-CMNT          = ';'             ; indicates a full line comment
-
-PROMPT        = '?'
-
-EOL           = $00             ; end of line marker
-EOFLD         = $01             ; end of field in tokenised source line
-BLANK         = $02             ; used to mark a blank line
-
-PRGEND        = $FE             ; used to flag end of program parsing
-FAIL          = $FF             ; used to flag failure in various searches
-
-; Zero page storage
-IOBUF         = $00             ; I/O buffer for source code input and analysis
-LABEL         = $04             ; label starts here
-MNE           = $0B             ; mnemonic starts here
-ARGS          = $0F             ; arguments start here
-COMM          = $1D             ; comments start here
-FREFTL        = $29             ; address of forward reference table
-FREFTH        = $2A
-NFREF         = $2B             ; number of forward symbols
-RECNM         = $2C             ; number of table entries
-RECSZ         = $2D             ; size of table entries
-RECSIG        = $2E             ; significant characters in table entries
-XSAV          = $2F
-YSAV          = $30
-CURMNE        = $3C             ; Holds the current mne index
-CURADM        = $3D             ; Holds the current addressing mode
-LVALL         = $3E             ; Storage for a label value
-LVALH         = $3F
-TBLL          = $40             ; address of search table
-TBLH          = $41
-STRL          = $42             ; address of search string
-STRH          = $43
-SCRTCH        = $44             ; scratch location
-NPTCH         = $45             ; counts frefs when patching
-PTCHTL        = $46             ; address of forward reference being patched
-PTCHTH        = $47
-FLGSAV        = $48
-
-MISCL         = $50             ; Miscellaneous address pointer
-MISCH         = $51
-MISC2L        = $52             ; And another
-MISC2H        = $53
-TEMP1         = $54             ; general purpose storage
-TEMP2         = $55
-TEMP3         = $56
-TEMP4         = $57
-LMNE          = TEMP3           ; alias for compression and expansion routines
-RMNE          = TEMP4
-FRFLAG        = $58             ; if nonzero, disallow forward references
-ERFLAG        = $59             ; if nonzero, do not report error line
-HADFRF        = $5A             ; if nonzero, handled a forward reference
-PRFLAG        = $5B
-
-; want these to persist if possible when going into the monitor
-; to test code etc, so put them right up high
-; these 6 locations must be contiguous
-GSYMTL        = $E9             ; address of the global symbol table
-GSYMTH        = $EA
-NGSYM         = $EB             ; number of global symbols
-LSYMTL        = $EC             ; address of the local symbol table
-LSYMTH        = $ED
-NLSYM         = $EE             ; number of local symbols
-
-.if MINIMONITOR
-; these 7 locations must be contiguous
-REGS          = $F0
-SAVP          = REGS
-SAVS          = $F1
-SAVY          = $F2
-SAVX          = $F3
-SAVA          = $F4
-.endif
-CURPCL        = $F5             ; Current PC
-CURPCH        = $F6
-
-CODEH         = $F8             ; hi byte of code storage area (low is $00)
-TABLEH        = $F9             ; hi byte of symbol table area
-
-; these 4 locations must be contiguous
-LINEL         = $FA             ; Current source line number (starts at 0)
-LINEH         = $FB
-CURLNL        = $FC             ; Current source line address
-CURLNH        = $FD
-
-SRCSTL        = $FE             ; source code start address
-SRCSTH        = $FF
-
-; for disassembler
-FORMAT        = FREFTL          ; re-use spare locations
-LENGTH        = FREFTH
-COUNT         = NFREF
-PCL           = CURPCL
-PCH           = CURPCH
 
 ; ****************************************
 ;       COMMAND SHELL/EDITOR CODE
 ; ****************************************
 
-MAIN
+MAIN:
 .if INROM
         LDA #$03
         STA CODEH
@@ -212,7 +69,7 @@ MAIN
         STA TABLEH
 .endif
         LDX #MSGSZ
-@NEXT   LDA MSG-1,X
+@NEXT:  LDA MSG-1,X
         JSR OUTCH
         DEX
         BNE @NEXT
@@ -224,7 +81,7 @@ MAIN
 
 ; ****************************************
 
-SHELL                           ; Loops forever
+SHELL:                          ; Loops forever
                                 ; also the re-entry point
         CLD                     ; just incase
         LDA #$00
@@ -237,7 +94,7 @@ SHELL                           ; Loops forever
         LDA #PROMPT
         JSR OUTCH               ; prompt
         JSR OUTSP               ; can drop this if desperate for 3 more bytes :-)
-@KEY    JSR GETCH
+@KEY:   JSR GETCH
         CMP #BS
         BEQ SHELL               ; start again
         CMP #CR
@@ -246,37 +103,37 @@ SHELL                           ; Loops forever
         STA IOBUF,X
         INX
         BNE @KEY                ; always branches
-@RUN    LDA ARGS
+@RUN:   LDA ARGS
         BEQ SHELL               ; empty command line
         LDA ARGS+1              ; ensure command is just a single letter
         BEQ @OK
         CMP #SP
         BNE SHLERR
-@OK     LDX #NUMCMD
-@NEXT   LDA CMDS-1,X            ; find the typed command
+@OK:    LDX #NUMCMD
+@NEXT:  LDA CMDS-1,X            ; find the typed command
         CMP ARGS
         BEQ GOTCMD
         DEX
         BNE @NEXT
         PHA                     ; put dummy data on the stack
         PHA
-SHLERR
+SHLERR:
         LDY #SYNTAX
-ERR2    PLA                     ; need to clean up the stack
+ERR2:   PLA                     ; need to clean up the stack
         PLA
         JSR SHWERR
         BNE SHELL
-GOTCMD  JSR RUNCMD
+GOTCMD: JSR RUNCMD
         JMP SHELL               ; ready for next command
 
 ; ****************************************
 
-SHINIT
+SHINIT:
         LDA #$00
         TAY
         STA SRCSTL              ; low byte zero for storage area
         STA (SRCSTL),Y          ; and put a zero in it for EOP
-TOSTRT                          ; set LINEL,H and CURLNL,H to the start
+TOSTRT:                         ; set LINEL,H and CURLNL,H to the start
         LDA SRCSTH
         STA CURLNH
         LDA #$00
@@ -287,17 +144,17 @@ TOSTRT                          ; set LINEL,H and CURLNL,H to the start
 
 ; ****************************************
 
-PANIC
+PANIC:
         JSR SHINIT
         LDA ARGS+2
         BNE @SKIP
         LDA #$01
-@SKIP   STA (SRCSTL),Y          ; Y is $00 from SHINIT
+@SKIP:  STA (SRCSTL),Y          ; Y is $00 from SHINIT
         RTS
 
 ; ****************************************
 
-VALUE
+VALUE:
         JSR ADDARG
         BEQ SHLERR
         JSR CRLF
@@ -307,7 +164,7 @@ VALUE
 
 ; ****************************************
 
-RUN
+RUN:
         JSR ADDARG
         BEQ SHLERR
         JSR CRLF
@@ -315,7 +172,7 @@ RUN
 
 ; ****************************************
 
-ADDARG                          ; convert argument to address
+ADDARG:                         ; convert argument to address
         LDX #$02
         LDA ARGS,X
         BEQ @NOARG
@@ -325,11 +182,11 @@ ADDARG                          ; convert argument to address
         ;CPX #FAIL
         INX
         BEQ ERR2                ;SHLERR
-@NOARG  RTS
+@NOARG: RTS
 
 ; ****************************************
 
-PCTOLV
+PCTOLV:
         LDA CURPCL
         STA LVALL
         LDA CURPCH
@@ -338,7 +195,7 @@ PCTOLV
 
 ; ****************************************
 
-LVTOPC
+LVTOPC:
         LDA LVALL
         STA CURPCL
         LDA LVALH
@@ -347,18 +204,18 @@ LVTOPC
 
 ; ****************************************
 
-FILLSP
+FILLSP:
         LDA #SP
-FILBUF                          ; fill the buffer with the contents of A
+FILBUF:                         ; fill the buffer with the contents of A
         LDX #LINESZ
-@CLR    STA <(IOBUF-1),X
+@CLR:   STA <(IOBUF-1),X
         DEX
         BNE @CLR
         RTS
 
 ; ****************************************
 
-RUNCMD
+RUNCMD:
         LDA CMDH-1,X
         PHA
         LDA CMDL-1,X
@@ -367,19 +224,19 @@ RUNCMD
 
 ; ****************************************
 
-NEW
+NEW:
         JSR SHINIT
         JMP INSERT
 
 ; ****************************************
 
-LIST                            ; L     - list all
+LIST:                           ; L     - list all
                                 ; L nnn - list from line nnn
         JSR TOSTRT
         JSR GETARG
         BEQ @NEXT               ; no args, list from start
         JSR GOTOLN              ; deal with arguments if necessary
-@NEXT   LDY #$00
+@NEXT:  LDY #$00
         LDA (CURLNL),Y
         BEQ @RET
         JSR PRNTLN
@@ -391,33 +248,33 @@ LIST                            ; L     - list all
         BEQ @NEXT
 .endif
         LDA KBD
-@RET    RTS
+@RET:   RTS
 
 ; ****************************************
 
-MEM
+MEM:
         JSR TOEND               ; set CURLNL,H to the end
         JSR CRLF
         LDX #$04
-@LOOP   LDA CURLNL-1,X
+@LOOP:  LDA CURLNL-1,X
         JSR OUTHEX
         CPX #$03
         BNE @SKIP
         JSR PRDASH
-@SKIP   DEX
+@SKIP:  DEX
         BNE @LOOP
-RET     RTS
+RET:    RTS
 
 ; ****************************************
 
-GETARG                          ; get the one or two numeric arguments
+GETARG:                         ; get the one or two numeric arguments
                                 ; to the list, edit, delete and insert commands
                                 ; store them in TEMP1-4 as found
                                 ; arg count in Y or X has FAIL
         LDY #$00
         STY YSAV
         LDX #$01
-@NEXT   LDA ARGS,X
+@NEXT:  LDA ARGS,X
         BEQ @DONE               ; null terminator
         CMP #SP                 ; find the space
         BEQ @CVT
@@ -425,7 +282,7 @@ GETARG                          ; get the one or two numeric arguments
         BEQ @CVT
         INX
         BNE @NEXT
-@CVT    INC YSAV                ; count args
+@CVT:   INC YSAV                ; count args
         LDA #HEX
         STA ARGS,X              ; replace the space with '$' and convert
         JSR CONVRT
@@ -440,12 +297,12 @@ GETARG                          ; get the one or two numeric arguments
         STA TEMP1,Y
         INY
         BNE @NEXT               ; always branches
-@DONE   LDY YSAV
+@DONE:  LDY YSAV
         RTS                     ; m in TEMP1,2, n in TEMP3,4
 
 ; ****************************************
 
-EDIT
+EDIT:
         JSR GETARG
         ;CPY #$01
         DEY
@@ -456,7 +313,7 @@ EDIT
 
 ; ****************************************
 
-INSERT
+INSERT:
         JSR GETARG              ; deal with arguments if necessary
         ;CPX #FAIL
         INX
@@ -467,8 +324,8 @@ INSERT
         JSR TOEND               ; insert at the end
         CLC
         BCC @IN
-@ARGS   JSR GOTOLN              ; if no such line will insert at end
-@IN     JSR INPUT               ; Get one line
+@ARGS:  JSR GOTOLN              ; if no such line will insert at end
+@IN:    JSR INPUT               ; Get one line
         CPX #FAIL               ; Was there an error?
         BEQ RET                 ;
         ; Save the tokenised line and update pointers
@@ -485,12 +342,12 @@ INSERT
         STA MISC2L
         BCC @READY
         INC MISC2H              ; MISC2L,H is destination
-@READY  JSR GETSZ
+@READY: JSR GETSZ
         JSR MOVEUP              ; do the move
         LDY #$00
         ; now move the line to the source storage area
         ; Y bytes, from IOBUF to CURLN
-@MOVE   LDA IOBUF,Y
+@MOVE:  LDA IOBUF,Y
         STA (CURLNL),Y
         INY
         CPY XSAV
@@ -500,15 +357,15 @@ INSERT
 
 ; ****************************************
 
-LCLERR                          ; local error wrapper
+LCLERR:                         ; local error wrapper
                                 ; shared by the routines around it
         JMP SHLERR
 
 ; ****************************************
 
-GETSZ                           ; SIZE = TEMP1,2 = lastlnL,H - MISCL,H + 1
+GETSZ:                          ; SIZE = TEMP1,2 = lastlnL,H - MISCL,H + 1
         LDX #<-$04
-@LOOP   LDA CURLNH+1,X
+@LOOP:  LDA CURLNH+1,X
         PHA                     ; save CURLN and LINEN on the stack
         INX
         BNE @LOOP
@@ -523,8 +380,8 @@ GETSZ                           ; SIZE = TEMP1,2 = lastlnL,H - MISCL,H + 1
         INC TEMP1
         BNE @SKIP
         INC TEMP2
-@SKIP   LDX #$04
-@LOOP2  PLA                     ; get CURLN and LINEN from the stack
+@SKIP:  LDX #$04
+@LOOP2: PLA                     ; get CURLN and LINEN from the stack
         STA LINEL-1,X
         DEX
         BNE @LOOP2
@@ -532,14 +389,14 @@ GETSZ                           ; SIZE = TEMP1,2 = lastlnL,H - MISCL,H + 1
 
 ; ****************************************
 
-DELETE                          ; Delete the specified range
+DELETE:                         ; Delete the specified range
                                 ; Moves from address of line arg2 (MISCL,H)
                                 ; to address of line arg1 (MISC2L,H)
         JSR GETARG
 ;       CPY #$00
         BEQ LCLERR
         STY YSAV
-@DOIT   JSR GOTOLN              ; this leaves TEMP1 in Y and TEMP2 in X
+@DOIT:  JSR GOTOLN              ; this leaves TEMP1 in Y and TEMP2 in X
         CPX #FAIL
         BEQ LCLERR
         LDA CURLNL
@@ -555,11 +412,11 @@ DELETE                          ; Delete the specified range
         CPX TEMP2               ; First compare high bytes
         BNE @CHK                ; If TEMP4 != TEMP2, we just need to check carry
         CPY TEMP1               ; Compare low bytes when needed
-@CHK    BCC LCLERR              ; If carry clear, 2nd argument is too low
-@INC    INY                     ; Now increment the second argument
+@CHK:   BCC LCLERR              ; If carry clear, 2nd argument is too low
+@INC:   INY                     ; Now increment the second argument
         BNE @CONT
         INX
-@CONT   STX TEMP2
+@CONT:  STX TEMP2
         STY TEMP1
         JSR GOTOLN
         LDA CURLNL
@@ -582,11 +439,11 @@ TO            = MISC2L          ; to MISCL2,H
 SIZEL         = TEMP1
 SIZEH         = TEMP2
 
-MOVEDN                          ; Move memory down
+MOVEDN:                         ; Move memory down
         LDY #$00
         LDX SIZEH
         BEQ @MD2
-@MD1    LDA (FROM),Y            ; move a page at a time
+@MD1:   LDA (FROM),Y            ; move a page at a time
         STA (TO),Y
         INY
         BNE @MD1
@@ -594,16 +451,16 @@ MOVEDN                          ; Move memory down
         INC TO+1
         DEX
         BNE @MD1
-@MD2    LDX SIZEL
+@MD2:   LDX SIZEL
         BEQ @MD4
-@MD3    LDA (FROM),Y            ; move the remaining bytes
+@MD3:   LDA (FROM),Y            ; move the remaining bytes
         STA (TO),Y
         INY
         DEX
         BNE @MD3
-@MD4    RTS
+@MD4:   RTS
 
-MOVEUP                          ; Move memory up
+MOVEUP:                         ; Move memory up
         LDX SIZEH               ; the last byte must be moved first
         CLC                     ; start at the final pages of FROM and TO
         TXA
@@ -618,13 +475,13 @@ MOVEUP                          ; Move memory up
         BEQ @MU3
         DEY                     ; move bytes on the last page first
         BEQ @MU2
-@MU1    LDA (FROM),Y
+@MU1:   LDA (FROM),Y
         STA (TO),Y
         DEY
         BNE @MU1
-@MU2    LDA (FROM),Y            ; handle Y = 0 separately
+@MU2:   LDA (FROM),Y            ; handle Y = 0 separately
         STA (TO),Y
-@MU3    DEY
+@MU3:   DEY
         DEC FROM+1              ; move the next page (if any)
         DEC TO+1
         DEX
@@ -633,7 +490,7 @@ MOVEUP                          ; Move memory up
 
 ; ****************************************
 
-TOEND
+TOEND:
         LDA #$FF
         STA TEMP2               ; makes illegal line number
 ;       JMP GOTOLN      ; so CURLNL,H will be set to the end
@@ -641,7 +498,7 @@ TOEND
 
 ; ****************************************
 
-GOTOLN                          ; go to line number given in TEMP1,2
+GOTOLN:                         ; go to line number given in TEMP1,2
                                 ; sets CURLNL,H to the appropriate address
                                 ; and leaves TEMP1 in Y and TEMP2 in X
                                 ; if not present, return #FAIL in X
@@ -649,7 +506,7 @@ GOTOLN                          ; go to line number given in TEMP1,2
 EOP           = LFAIL
 GOTIT         = LRET
         JSR TOSTRT
-@NXTLN                          ; is the current line number the same
+@NXTLN:                         ; is the current line number the same
                                 ; as specified in TEMP1,2?
                                 ; Z set if equal
                                 ; C set if TEMP1,2 >= LINEL,H
@@ -659,8 +516,8 @@ GOTIT         = LRET
         LDX TEMP2
         CPX LINEH
         BEQ GOTIT
-@NO     LDY #$FF
-@NXTBT  INY                     ; find EOL
+@NO:    LDY #$FF
+@NXTBT: INY                     ; find EOL
         LDA (CURLNL),Y
         BNE @NXTBT
         TYA
@@ -674,25 +531,25 @@ GOTIT         = LRET
 
 ; ****************************************
 
-PRNTLN                          ; print out the current line (preserve X)
+PRNTLN:                         ; print out the current line (preserve X)
         JSR CRLF
         STX XSAV
         JSR DETKN
         INY
         JSR PRLNNM
         LDX #$00
-@PRINT  LDA LABEL,X
+@PRINT: LDA LABEL,X
         BEQ @DONE               ; null terminator
         JSR OUTCH
         INX
         ;CPX #USESZ
         BNE @PRINT
-@DONE   LDX XSAV
+@DONE:  LDX XSAV
         RTS
 
 ; ****************************************
 
-NEXTCH                          ; Check for valid character in A
+NEXTCH:                         ; Check for valid character in A
                                 ; Also allows direct entry to appropriate location
                                 ; Flag success with C flag
         JSR GETCH
@@ -701,7 +558,7 @@ NEXTCH                          ; Check for valid character in A
         BNE @SKIP
         LDA #SP
 .endif
-@SKIP   CMP #SP                 ; valid ASCII range is $20 to $5D
+@SKIP:  CMP #SP                 ; valid ASCII range is $20 to $5D
         BPL CHANM               ; check alpha numeric entries
         TAY
         PLA
@@ -710,45 +567,45 @@ NEXTCH                          ; Check for valid character in A
         PLA                     ; wipe out return addresses
         CPY #BS
         BEQ INPUT               ; just do it all again
-@NOBS   CPY #CR
+@NOBS:  CPY #CR
         BNE LFAIL
         CPX #LABEL              ; CR at start of LABEL means a blank line
         BEQ DOBLNK
         LDA #EOL
         STA IOBUF,X
         BEQ GOTEOL
-LFAIL   LDX #FAIL               ; may flag error or just end
-LRET    RTS
-CHANM   CPX #LINESZ             ; ignore any characters over the end of the line
+LFAIL:  LDX #FAIL               ; may flag error or just end
+LRET:   RTS
+CHANM:  CPX #LINESZ             ; ignore any characters over the end of the line
         BPL CHNO
 ;       CMP #']'+1      ; is character is in range $20-$5D?
 ;       BPL CHNO        ; branch to NO...
-CHOK    SEC                     ; C flag on indicates success
+CHOK:   SEC                     ; C flag on indicates success
         RTS
-CHKLBL  CMP #DOT                ; here are more specific checks
+CHKLBL: CMP #DOT                ; here are more specific checks
         BEQ CHOK
-CHKALN  CMP #'0'                ; check alpha-numeric
+CHKALN: CMP #'0'                ; check alpha-numeric
         BMI CHNO                ; less than 0
         CMP #'9'+1
         BMI CHOK                ; between 0 and 9
-CHKLET  CMP #'A'
+CHKLET: CMP #'A'
         BMI CHNO                ; less than A
         CMP #'Z'+1
         BMI CHOK                ; between A and Z
-CHNO    CLC
+CHNO:   CLC
         RTS                     ; C flag off indicates failure
 
 ; ****************************************
 
-DOBLNK
+DOBLNK:
         LDA #BLANK
         TAX                     ; BLANK = #$02, and that is also the
         STA IOBUF               ; tokenised size of a blank line
         LDA #EOL                ; (and only a blank line)
         STA IOBUF+1
-ENDIN   RTS
+ENDIN:  RTS
 
-INPUT
+INPUT:
         JSR FILLSP
         LDA #EOL                ; need this marker at the start of the comments
         STA COMM                ; for when return hit in args field
@@ -766,14 +623,14 @@ INPUT
         JSR INSSPC              ; Move to args field
         LDA #ENDARG
         JSR ONEFLD
-@CMNT   LDA #EOL
+@CMNT:  LDA #EOL
         JSR ONEFLD
-GOTEOL                          ;JMP TOTKN
+GOTEOL:                         ;JMP TOTKN
 ; falls through
 
 ; ****************************************
 
-TOTKN                           ; tokenise to IOBUF to calc size
+TOTKN:                          ; tokenise to IOBUF to calc size
                                 ; then move memory to make space
                                 ; then copy from IOBUF into the space
         LDX #$00
@@ -790,25 +647,25 @@ TOTKN                           ; tokenise to IOBUF to calc size
         BNE @CONT
         LDA #MNE
         BNE ISCMNT              ; always branches
-@CONT   TXA                     ; save X
+@CONT:  TXA                     ; save X
         PHA
 
 ;       JSR SRCHMN      ; is it a mnemonic?
 
-SRCHMN                          ; Search the table of mnemonics for the mnemonic in MNE
+SRCHMN:                         ; Search the table of mnemonics for the mnemonic in MNE
                                 ; Return the index in A
 
-CMPMNE                          ; compress the 3 char mnemonic
+CMPMNE:                         ; compress the 3 char mnemonic
                                 ; at MNE to MNE+2 into 2 chars
                                 ; at LMNE and RMNE
         CLC
         ROR LMNE
         LDX #$03
-@NEXT2  SEC
+@NEXT2: SEC
         LDA MNE-1,X
         SBC #'A'-1
         LDY #$05
-@LOOP2  LSR
+@LOOP2: LSR
         ROR LMNE
         ROR RMNE
         DEY
@@ -817,15 +674,15 @@ CMPMNE                          ; compress the 3 char mnemonic
         BNE @NEXT2
 
         LDX #NUMMN              ; Number of mnemonics
-@LOOP   LDA LMNETB-1,X
+@LOOP:  LDA LMNETB-1,X
         CMP LMNE
         BNE @NXT
         LDA RMNETB-1,X
         CMP RMNE
         BEQ @FND
-@NXT    DEX
+@NXT:   DEX
         BNE @LOOP
-@FND    DEX                     ; X = $FF for failure
+@FND:   DEX                     ; X = $FF for failure
 ;       RTS
 
         TXA
@@ -836,16 +693,16 @@ CMPMNE                          ; compress the 3 char mnemonic
         BNE @ERR
         LDX #NUMDIR
         LDA MNE+1
-@NEXT   CMP DIRS-1,X
+@NEXT:  CMP DIRS-1,X
         BEQ @FDIR
         DEX
         BNE @NEXT
-@ERR    PLA
+@ERR:   PLA
         LDY #INVMNE
         JMP SHWERR
-@FDIR   DEX
+@FDIR:  DEX
         ASL                     ; double directive code to avoid collisions
-@FOUND  TAY                     ; put mnemonic/directive code in Y
+@FOUND: TAY                     ; put mnemonic/directive code in Y
         INY                     ; offset by 1 so no code $00
         PLA                     ; restore Y
         TAX
@@ -859,7 +716,7 @@ CMPMNE                          ; compress the 3 char mnemonic
         STX XSAV
         INC XSAV
         LDA #COMM
-ISCMNT  STA MISCL
+ISCMNT: STA MISCL
         LDA #EOL
         STA TEMP1
         STA TEMP2
@@ -868,12 +725,12 @@ ISCMNT  STA MISCL
         BNE @RET
         DEX                     ; no args or comments, so stop early
         STA <(IOBUF-1),X        ; A already holds $00
-@RET    RTS
+@RET:   RTS
 
-ONEFLD                          ; do one entry field
+ONEFLD:                         ; do one entry field
                                 ; A holds the end point for the field
         STA TEMP1               ; last position
-@NEXT   JSR NEXTCH              ; catches ESC, CR and BS
+@NEXT:  JSR NEXTCH              ; catches ESC, CR and BS
         BCC @NEXT               ; only allow legal keys
         JSR OUTCH               ; echo
         STA IOBUF,X
@@ -882,33 +739,33 @@ ONEFLD                          ; do one entry field
         BEQ @FILL
         CPX TEMP1
         BNE @NEXT
-@RET    RTS
-@FILL   LDA TEMP1
+@RET:   RTS
+@FILL:  LDA TEMP1
         BEQ @NEXT               ; just treat a space normally
         CPX TEMP1               ; fill spaces
         BEQ @RET
         LDA #SP
         STA IOBUF,X
         JSR OUTCH
-@CONT   INX
+@CONT:  INX
         BNE @FILL               ; always branches
 
 ; ****************************************
 
-INSSPC
+INSSPC:
         LDA <(IOBUF-1),X        ; was previous character a space?
         CMP #SP
         BEQ @JUMP
-@GET    JSR NEXTCH              ; handles BS, CR and ESC
+@GET:   JSR NEXTCH              ; handles BS, CR and ESC
         CMP #SP
         BNE @GET                ; only let SP through
-@JUMP   STA IOBUF,X             ; insert the space
+@JUMP:  STA IOBUF,X             ; insert the space
         INX
         JMP OUTCH
 
-TKNISE
+TKNISE:
         LDY #$00
-@NEXT   LDA (MISCL),Y
+@NEXT:  LDA (MISCL),Y
         BEQ @EOF
         CMP TEMP2
         BEQ @EOF                ; null terminator
@@ -916,38 +773,38 @@ TKNISE
         INX
         INC MISCL
         BNE @NEXT
-@EOF    LDA TEMP1
+@EOF:   LDA TEMP1
         STA IOBUF,X
         INX
         RTS
 
 ; ****************************************
 
-DETKN                           ; Load a line to the IOBUF
+DETKN:                          ; Load a line to the IOBUF
                                 ; (detokenising as necessary)
                                 ; On return, Y holds tokenised size
         JSR FILLSP
         LDY #$00
         LDX #LABEL
-@LBL    LDA (CURLNL),Y
+@LBL:   LDA (CURLNL),Y
         BEQ @EOP                ; indicates end of program
         CMP #BLANK
         BNE @SKIP
         INY
         LDA #EOL
         BEQ @EOL
-@SKIP   CMP #EOFLD
+@SKIP:  CMP #EOFLD
         BEQ @CHK
         STA IOBUF,X
         INX
         INY
         BNE @LBL
-@CHK    LDA LABEL
+@CHK:   LDA LABEL
         CMP #CMNT
         BNE @NEXT
         LDX #MNE
         BNE @CMNT               ; always branches
-@NEXT   INY
+@NEXT:  INY
         LDA (CURLNL),Y          ; get mnemonic code
         TAX
         DEX                     ; correct for offset in tokenise
@@ -960,38 +817,38 @@ DETKN                           ; Load a line to the IOBUF
         PLA                     ; restore Y
         TAY
         BNE @REST
-@DIR                            ;STX MNE+1
+@DIR:                           ;STX MNE+1
         TXA
         LSR                     ; halve the directive codes
         STA MNE+1
         LDA #DOT
         STA MNE
-@REST   INY
+@REST:  INY
         LDX #ARGS               ; point to ARGS area
-@LOOP   LDA (CURLNL),Y
+@LOOP:  LDA (CURLNL),Y
         BEQ @EOL                ; indicates end of line
         CMP #EOFLD
         BNE @CONT
         INY
         LDX #COMM               ; point to COMM area
         BNE @LOOP
-@CONT   STA IOBUF,X
+@CONT:  STA IOBUF,X
         INX
-@CMNT   INY
+@CMNT:  INY
         BNE @LOOP
-@EOP    LDX #PRGEND
-@EOL    STA IOBUF,X
+@EOP:   LDX #PRGEND
+@EOL:   STA IOBUF,X
         RTS
 
 ; ****************************************
 ;               ASSEMBLER CODE
 ; ****************************************
 
-ASSEM                           ; Run an assembly
+ASSEM:                          ; Run an assembly
         JSR INIT                ; Set the default values
         JSR CRLF
         JSR MYPRPC
-@NEXT   JSR DO1LN               ; line is in the buffer - parse it
+@NEXT:  JSR DO1LN               ; line is in the buffer - parse it
         ;CPX #FAIL
         INX
         BEQ SHWERR
@@ -1007,11 +864,11 @@ ASSEM                           ; Run an assembly
 
 ; ****************************************
 
-SHWERR                          ; Show message for error with id in Y
+SHWERR:                         ; Show message for error with id in Y
                                 ; Also display line if appropriate
         JSR CRLF
         LDX #ERPRSZ
-@NEXT   LDA ERRPRE-1,X
+@NEXT:  LDA ERRPRE-1,X
         JSR OUTCH
         DEX
         BNE @NEXT
@@ -1020,20 +877,20 @@ SHWERR                          ; Show message for error with id in Y
         BEQ @SKIP
         CPY #MAXERR+1
         BCC @SHOW               ; If error code valid, show req'd string
-@UNKWN  LDY #UNKERR             ; else show unknown error
+@UNKWN: LDY #UNKERR             ; else show unknown error
         BEQ @SKIP
 .endif
-@SHOW   CLC
+@SHOW:  CLC
         TXA                     ; sets A to zero
-@ADD    ADC #EMSGSZ
+@ADD:   ADC #EMSGSZ
         DEY
         BNE @ADD
         TAY
-@SKIP   LDX #EMSGSZ
+@SKIP:  LDX #EMSGSZ
 .if UNK_ERR_CHECK
-@LOOP   LDA ERRMSG,Y
+@LOOP:  LDA ERRMSG,Y
 .else
-@LOOP   LDA ERRMSG-EMSGSZ,Y
+@LOOP:  LDA ERRMSG-EMSGSZ,Y
 .endif
         JSR OUTCH
         INY
@@ -1047,7 +904,7 @@ SHWERR                          ; Show message for error with id in Y
 
 ; ****************************************
 
-INIT
+INIT:
         JSR TOSTRT              ; leaves $00 in A
         STA FRFLAG
         STA NGSYM
@@ -1062,7 +919,7 @@ INIT
 
 ; ****************************************
 
-INITFR                          ; initialise the FREF table and related pointers
+INITFR:                         ; initialise the FREF table and related pointers
         LDA #$00
         STA NFREF
         STA FREFTL
@@ -1071,11 +928,11 @@ INITFR                          ; initialise the FREF table and related pointers
         INY
         STY FREFTH
         STY PTCHTH
-RET1    RTS
+RET1:   RTS
 
 ; ****************************************
 
-DO1LN
+DO1LN:
         JSR DETKN
         CPX #PRGEND
         BEQ @ENDPR
@@ -1088,18 +945,18 @@ DO1LN
         JSR PARSE
         CPX #FAIL
         BEQ DORTS
-@CONT   LDY #$00
-@LOOP   LDA (CURLNL),Y
+@CONT:  LDY #$00
+@LOOP:  LDA (CURLNL),Y
         BEQ @DONE
         INY
         BNE @LOOP
-@DONE   INY                     ; one more to skip the null
-@ENDPR                          ;JMP UPDTCL
+@DONE:  INY                     ; one more to skip the null
+@ENDPR:                         ;JMP UPDTCL
 ; falls through
 
 ; ****************************************
 
-UPDTCL                          ; update the current line pointer
+UPDTCL:                         ; update the current line pointer
                                 ; by the number of bytes in Y
         LDA CURLNL
         STY SCRTCH
@@ -1108,15 +965,15 @@ UPDTCL                          ; update the current line pointer
         STA CURLNL
         BCC INCLN
         INC CURLNH              ; increment the high byte if necessary
-INCLN
+INCLN:
         INC LINEL
         BNE DORTS
         INC LINEH
-DORTS   RTS                     ; global label so can be shared
+DORTS:  RTS                     ; global label so can be shared
 
 ; ****************************************
 
-MKOBJC                          ; MNE is in CURMNE, addr mode is in CURADM
+MKOBJC:                         ; MNE is in CURMNE, addr mode is in CURADM
                                 ; and the args are in LVALL,H
                                 ; calculate the object code, and update PC
         LDY CURMNE
@@ -1124,37 +981,37 @@ MKOBJC                          ; MNE is in CURMNE, addr mode is in CURADM
         LDX CURADM
         CLC
         ADC OFFSET,X            ; add in the offset
-@NOSTZ  CPX #ABY                ; handle exceptions
+@NOSTZ: CPX #ABY                ; handle exceptions
         BEQ @CHABY
         CPX #IMM
         BNE @CONT
         CPY #$22                ; check if BIT first
         BNE @NOBIT
         ADC #ADJBIT
-@NOBIT  CPY #$28                ; immediate mode need to adjust a range
+@NOBIT: CPY #$28                ; immediate mode need to adjust a range
         BMI @CONT
         CPY #$2F+1
         BCS @CONT
         ADC #ADJIMM             ; carry is clear
 ;       BNE .CONT
-@CHABY  CPY #$35                ; LDX check
+@CHABY: CPY #$35                ; LDX check
         BNE @CONT
         CLC
         ADC #ADJABY
-@CONT   CPY #$23                ; STZ needs special handling
+@CONT:  CPY #$23                ; STZ needs special handling
         BNE @DONE
         CPX #ABS
         BMI @DONE
         BEQ @SKIP
         ADC #<($1-$10)          ; carry is set
-@SKIP   ADC #$30-1              ; carry is set
-@DONE   JSR DOBYTE              ; we have the object code
+@SKIP:  ADC #$30-1              ; carry is set
+@DONE:  JSR DOBYTE              ; we have the object code
 .if BRKAS2
         CMP #$00
         BNE @MKARG
         JSR DOBYTE
 .endif
-@MKARG                          ; where appropriate, the arg value is in LVALL,H
+@MKARG:                         ; where appropriate, the arg value is in LVALL,H
                                 ; copy to ARGS and null terminate
         TXA                     ; quick check for X=0
         BEQ DORTS               ; IMP - no args
@@ -1164,31 +1021,31 @@ MKOBJC                          ; MNE is in CURMNE, addr mode is in CURADM
         ; word arg if X is greater than or equal to ABS
         CPX #ABS-1
         BMI DOBYTE              ; X < #ABS
-DOWORD  JSR DOBYTE
+DOWORD: JSR DOBYTE
         LDA LVALH
-DOBYTE  LDY #$00
+DOBYTE: LDY #$00
         STA (CURPCL),Y
 ;       JMP INCPC
 ; falls through
 
 ; ****************************************
 
-INCPC                           ; increment the PC
+INCPC:                          ; increment the PC
         INC CURPCL
         BNE @DONE               ; any carry?
         INC CURPCH              ; yes
-@DONE   RTS
+@DONE:  RTS
 
 ; ****************************************
 
-CALCAM                          ; work out the addressing mode
+CALCAM:                         ; work out the addressing mode
         JSR ADDMOD
         CPX #FAIL
         BNE MKOBJC
         LDY #ILLADM             ; Illegal address mode error
         RTS
 
-PARSE                           ; Parse one line and validate
+PARSE:                          ; Parse one line and validate
         LDA LABEL
         CMP #CMNT
         BEQ DORTS               ; ignore comment lines
@@ -1199,18 +1056,19 @@ PARSE                           ; Parse one line and validate
         CPX #MOD                ; Do we have a new module?
         BNE @NOMOD
         JMP DOMOD
-@NOMOD  CPX #EQU
+@NOMOD: CPX #EQU
         BEQ DOEQU
-@NOEQU  CMP #SP                 ; Is there a label?
+@NOEQU: CMP #SP                 ; Is there a label?
         BEQ @NOLABL
         JSR PCSYM               ; save the symbol value - in this case it is the PC
-@NOLABL LDA MNE
+@NOLABL:
+        LDA MNE
         CMP #DOT                ; do we have a directive?
         BNE CALCAM              ; no
 
 ; ****************************************
 
-DODIR
+DODIR:
         LDX #$00                ; handle directives (except equate and module)
         LDA MNE+1
         CMP #STR
@@ -1226,13 +1084,13 @@ DODIR
         BEQ DOWORD
         LDX LVALH
         BEQ DOBYTE
-DIRERR  LDY #SYNTAX
+DIRERR: LDY #SYNTAX
         LDX #FAIL
         RTS
-DOSTR   LDA ARGS,X
+DOSTR:  LDA ARGS,X
         CMP #QUOTE
         BNE DIRERR              ; String invalid
-@LOOP   INX
+@LOOP:  INX
         LDA ARGS,X
         BEQ DIRERR              ; end found before string closed - error
         CMP #QUOTE
@@ -1241,11 +1099,11 @@ DOSTR   LDA ARGS,X
         CPX #ARGSZ              ; can't go over the size limit
         BNE @LOOP
         BEQ DIRERR              ; hit the limit without a closing quote - error
-DIROK   RTS
+DIROK:  RTS
 
 ; ****************************************
 
-DOEQU
+DOEQU:
         ;LDA LABEL
         STA FRFLAG
         JSR CHKALN              ; label must be global
@@ -1259,7 +1117,7 @@ DOEQU
 
 ; ****************************************
 
-DOMOD                           ; Do we have a new module?
+DOMOD:                          ; Do we have a new module?
         ;LDA LABEL
         JSR CHKALN              ; must have a global label
         BCC DIRERR
@@ -1268,7 +1126,7 @@ DOMOD                           ; Do we have a new module?
         BEQ @STORE
         CMP #SP
         BEQ @STORE
-@SETPC  JSR ATOFR               ; output finishing module end address (+1)
+@SETPC: JSR ATOFR               ; output finishing module end address (+1)
         LDX #$00                ; set a new value for the PC from the args
         LDA ARGS
         JSR CONVRT
@@ -1276,7 +1134,7 @@ DOMOD                           ; Do we have a new module?
         INX
         BEQ DIRERR
         JSR LVTOPC
-@STORE  JSR PCSYM
+@STORE: JSR PCSYM
         CPX #FAIL
         BEQ DIROK
         JSR PATCH
@@ -1290,7 +1148,7 @@ DOMOD                           ; Do we have a new module?
 
 ; ****************************************
 
-CLRLCL                          ; clear the local symbol table
+CLRLCL:                         ; clear the local symbol table
         LDX #$00                ; this also clears any errors
         STX NLSYM               ; to their starting values
         STX LSYMTL
@@ -1300,13 +1158,13 @@ CLRLCL                          ; clear the local symbol table
 
 ; ****************************************
 
-ATOFR   STA FRFLAG
+ATOFR:  STA FRFLAG
 ;       JMP MYPRPC
 ; falls through
 
 ; ****************************************
 
-MYPRPC
+MYPRPC:
         LDA CURPCH
         LDX CURPCL
         LDY FRFLAG              ; flag set => print dash and minus 1
@@ -1318,23 +1176,23 @@ MYPRPC
         BNE @SKIP               ; is X zero?
         SEC
         SBC #$01
-@SKIP   DEX
-@NODEC  JMP PRNTAX
+@SKIP:  DEX
+@NODEC: JMP PRNTAX
 
 ; ****************************************
 
-PATCH                           ; back patch in the forward reference symbols
+PATCH:                          ; back patch in the forward reference symbols
                                 ; all are words
         LDX NFREF
         BEQ @RET                ; nothing to do
         STX ERFLAG              ; set flag
-@STRPC  STX NPTCH
+@STRPC: STX NPTCH
         LDA CURPCL              ; save the PC on the stack
         PHA
         LDA CURPCH
         PHA
         JSR INITFR
-@NEXT   LDY #$00
+@NEXT:  LDY #$00
         LDA FRFLAG
         STA FLGSAV              ; so I can restore the FREF flag
         STY HADFRF
@@ -1342,7 +1200,7 @@ PATCH                           ; back patch in the forward reference symbols
         CMP #DOT
         BNE @LOOP
         STA FRFLAG              ; nonzero means must resolve local symbols
-@LOOP   LDA (PTCHTL),Y          ; copy symbol to COMM
+@LOOP:  LDA (PTCHTL),Y          ; copy symbol to COMM
         STA COMM,Y
         INY
         CPY #SYMSZ
@@ -1364,7 +1222,7 @@ PATCH                           ; back patch in the forward reference symbols
         STA (MISCL),Y           ; falls through to some meaningless patching...
         ;SEC            ; unless I put these two in
         ;BCS .MORE
-@CONT   JSR ADD16X
+@CONT:  JSR ADD16X
         LDY #$00
         LDA (CURPCL),Y          ; get the opcode
         CMP #$80
@@ -1373,33 +1231,33 @@ PATCH                           ; back patch in the forward reference symbols
         CMP #$10
         BEQ @BRA
         JSR INCPC               ; skip the opcode
-@SKIP   LDA LVALL
+@SKIP:  LDA LVALL
         JSR DOWORD
-@MORE   CLC
+@MORE:  CLC
         LDA PTCHTL              ; move to the next symbol
         ADC #SYMSZ+3
         STA PTCHTL
         BCC @DECN
         INC PTCHTH
-@DECN   LDA FLGSAV
+@DECN:  LDA FLGSAV
         STA FRFLAG
         DEC NPTCH
         BNE @NEXT
-@DONE   PLA
+@DONE:  PLA
         STA CURPCH              ; restore the PC from the stack
         PLA
         STA CURPCL
-@RET    RTS
-@BRA    JSR ADDOFF              ; BRA instructions have a 1 byte offset argument only
+@RET:   RTS
+@BRA:   JSR ADDOFF              ; BRA instructions have a 1 byte offset argument only
         CPX #FAIL
         BEQ @ERR
         LDY #$01                ; save the offset at PC + 1
         LDA LVALL
         STA (CURPCL),Y
         JMP @MORE
-@ERR    LDY #$00
+@ERR:   LDY #$00
         JSR OUTSP
-@LOOP2  LDA (PTCHTL),Y          ; Show symbol that failed
+@LOOP2: LDA (PTCHTL),Y          ; Show symbol that failed
         JSR OUTCH
         INY
         CPY #SYMSZ
@@ -1409,7 +1267,7 @@ PATCH                           ; back patch in the forward reference symbols
 
 ; ****************************************
 
-ADDMOD                          ; Check the arguments and work out the
+ADDMOD:                         ; Check the arguments and work out the
                                 ; addressing mode
                                 ; return mode in X
         LDX #$FF                ; default error value for mode
@@ -1419,16 +1277,17 @@ ADDMOD                          ; Check the arguments and work out the
         BEQ @EOL
         CPX #SP
         BNE @NOTSP
-@EOL    CMP #$12                ; check exception first - JSR
+@EOL:   CMP #$12                ; check exception first - JSR
         BEQ @RET
         LDX #IMP                ; implied mode - space
         JSR CHKMOD              ; check command is ok with this mode
         CPX #FAIL               ; not ok
         BEQ @NOTIMP             ; may still be accumulator mode though
-@RET    RTS
-@NOTIMP LDX #ACC                ; accumulator mode - space
+@RET:   RTS
+@NOTIMP:
+        LDX #ACC                ; accumulator mode - space
         JMP CHKMOD              ; check command is ok with this mode
-@NOTSP  CPX #IMV                ; immediate mode - '#'
+@NOTSP: CPX #IMV                ; immediate mode - '#'
         BEQ @DOIMM
         LDX #REL
         JSR CHKMOD              ; check if command is a branch
@@ -1436,7 +1295,7 @@ ADDMOD                          ; Check the arguments and work out the
         BEQ @NOTREL
         LDA ARGS
         JMP DOREL
-@DOIMM  CMP #$2C                ; check exception first - STA
+@DOIMM: CMP #$2C                ; check exception first - STA
         BEQ BAD
         LDX #IMM
         CMP #$35                ; check inclusion - STX
@@ -1446,7 +1305,7 @@ ADDMOD                          ; Check the arguments and work out the
         JSR CHKMOD              ; check command is ok with this mode
         CPX #FAIL
         BEQ @RET
-@IMMOK  STX CURADM              ; handle immediate mode
+@IMMOK: STX CURADM              ; handle immediate mode
         ;LDX #01        ; skip the '#'
         DEX                     ; X == IMM == 2
         JSR QTEVAL
@@ -1456,12 +1315,13 @@ ADDMOD                          ; Check the arguments and work out the
         BNE BAD
         ;LDX #IMM
         RTS
-@NOTREL LDX #0                  ; check the more complicated modes
+@NOTREL:
+        LDX #0                  ; check the more complicated modes
         LDA ARGS
         CMP #OPEN               ; indirection?
         BNE @CONT               ; no
         INX                     ; skip the '('
-@CONT   JSR EVAL
+@CONT:  JSR EVAL
         CPX #FAIL
         BEQ @RET
         JSR FMT2AM              ; calculate the addressing mode from the format
@@ -1473,7 +1333,7 @@ ADDMOD                          ; Check the arguments and work out the
 
 ; ****************************************
 
-CHKEXS                          ; Current addressing mode is in X
+CHKEXS:                         ; Current addressing mode is in X
         CPX #ZPY                ; for MNE indices 28 to 2F, ZPY is illegal
         BNE @CONT               ; but ABY is ok, so promote byte argument to word
         LDA CURMNE
@@ -1483,8 +1343,8 @@ CHKEXS                          ; Current addressing mode is in X
         BCS @CONT
         LDX #ABY                ; updated addressing mode
         BNE OK
-@CONT   LDY #SPCNT              ; check special includes
-@LOOP   LDA SPINC1-1,Y          ; load mnemonic code
+@CONT:  LDY #SPCNT              ; check special includes
+@LOOP:  LDA SPINC1-1,Y          ; load mnemonic code
         CMP CURMNE
         BNE @NEXT
         LDX SPINC2-1,Y          ; load addressing mode
@@ -1493,7 +1353,7 @@ CHKEXS                          ; Current addressing mode is in X
         LDX SPINC3-1,Y          ; load addressing mode
         CPX CURADM
         BEQ OK                  ; match - so ok
-@NEXT   DEY
+@NEXT:  DEY
         BNE @LOOP
         LDX CURADM
 ;       BNE CHKMOD      ; wasn't in the exceptions table - check normally
@@ -1501,19 +1361,19 @@ CHKEXS                          ; Current addressing mode is in X
 
 ; ****************************************
 
-CHKMOD  LDA CURMNE              ; always > 0
+CHKMOD: LDA CURMNE              ; always > 0
         CMP MIN,X               ; mode index in X
         BCC BAD                 ; mnemonic < MIN
         CMP MAX,X               ; MAX,X holds actually MAX + 1
         BCS BAD                 ; mnemonic > MAX
-OK      STX CURADM              ; save mode
+OK:     STX CURADM              ; save mode
         RTS
 
 ; ****************************************
 
-BAD     LDX #FAIL               ; Illegal addressing mode error
+BAD:    LDX #FAIL               ; Illegal addressing mode error
         RTS
-DOREL
+DOREL:
         LDX #$00
         STX LVALL
         STX LVALH
@@ -1522,8 +1382,8 @@ DOREL
         JSR PCTOLV
         JSR XCONT
 ;       JMP ADDOFF      ; just do an unnecessary EVAL and save 3 bytes
-DOLBL   JSR EVAL                ; we have a label
-ADDOFF  SEC                     ; calculate relative offset as LVALL,H - PC
+DOLBL:  JSR EVAL                ; we have a label
+ADDOFF: SEC                     ; calculate relative offset as LVALL,H - PC
         LDA LVALL
         SBC CURPCL
         STA LVALL
@@ -1533,21 +1393,21 @@ ADDOFF  SEC                     ; calculate relative offset as LVALL,H - PC
         BEQ DECLV               ; error if high byte nonzero
         INC LVALH
         BNE BAD                 ; need either $00 or $FF
-DECLV   DEC LVALL
+DECLV:  DEC LVALL
         DEC LVALL
-RELOK   RTS                     ; need to end up with offset value in LVALL
+RELOK:  RTS                     ; need to end up with offset value in LVALL
 ;ERROFF LDX #FAIL
 ;       RTS
 
 ; ****************************************
 
-QTEVAL                          ; evaluate an expression possibly with a quote
+QTEVAL:                         ; evaluate an expression possibly with a quote
         LDA ARGS,X
         BEQ BAD
         CMP #QUOTE
         BEQ QCHAR
         JMP EVAL
-QCHAR   INX
+QCHAR:  INX
         LDA #$0
         STA LVALH               ; quoted char must be a single byte
         LDA ARGS,X              ; get the character
@@ -1566,7 +1426,7 @@ QCHAR   INX
 
 ; ****************************************
 
-DOPLMN                          ; handle a plus/minus expression
+DOPLMN:                         ; handle a plus/minus expression
                                 ; on entry, A holds the operator, and X the location
                                 ; store the result in LVALL,H
         PHA                     ; save the operator
@@ -1577,8 +1437,8 @@ DOPLMN                          ; handle a plus/minus expression
         BNE @CONT
         PLA
 ;       LDX #FAIL       ; X is already $FF
-@RET    RTS
-@CONT   STA TEMP1               ; store the value of the byte in TEMP1
+@RET:   RTS
+@CONT:  STA TEMP1               ; store the value of the byte in TEMP1
         PLA
         CMP #PLUS
         BEQ @NONEG
@@ -1587,31 +1447,31 @@ DOPLMN                          ; handle a plus/minus expression
         EOR #$FF
         ADC #$1
         STA TEMP1
-@NONEG  LDA HADFRF
+@NONEG: LDA HADFRF
         BEQ @SKIP
         LDA TEMP1               ; save the offset for use when patching
         STA (MISCL),Y
-@SKIP                           ;JMP ADD16X
+@SKIP:                          ;JMP ADD16X
 ; falls through
 
 ; ****************************************
 
-ADD16X                          ; Add a signed 8 bit number in TEMP1
+ADD16X:                         ; Add a signed 8 bit number in TEMP1
                                 ; to a 16 bit number in LVALL,H
                                 ; preserve X (thanks leeeeee, www.6502.org/forum)
         LDA TEMP1               ; signed 8 bit number
         BPL @CONT
         DEC LVALH               ; bit 7 was set, so it's a negative
-@CONT   CLC
+@CONT:  CLC
         ADC LVALL
         STA LVALL               ; update the stored number low byte
         BCC @EXIT
         INC LVALH               ; update the stored number high byte
-@EXIT   RTS
+@EXIT:  RTS
 
 ; ****************************************
 
-EVAL                            ; Evaluate an argument expression
+EVAL:                           ; Evaluate an argument expression
                                 ; X points to offset from ARGS of the start
                                 ; on exit we have the expression replaced
                                 ; by the required constant
@@ -1621,21 +1481,21 @@ EVAL                            ; Evaluate an argument expression
         BEQ @HASOP
         CMP #HIBYTE
         BNE @DOLBL
-@HASOP  STA FRFLAG              ; disables forward references when there
+@HASOP: STA FRFLAG              ; disables forward references when there
         INX                     ; is a '<' or a '>' in the expression
         LDA ARGS,X
-@DOLBL  JSR CHKLBL              ; is there a label?
+@DOLBL: JSR CHKLBL              ; is there a label?
         BCS @LBL                ; yes - get its value
         JSR CONVRT              ; convert the ASCII
         CPX #FAIL
         BEQ XERR
         BNE XCONT
-@LBL    STX XSAV                ; move X to Y
+@LBL:   STX XSAV                ; move X to Y
         JSR LB2VAL              ; yes - get its value
         CPX #FAIL
         BEQ XDONE
         LDX XSAV
-XCONT   INX                     ; skip the '$'
+XCONT:  INX                     ; skip the '$'
         LDA ARGS,X              ; Value now in LVALL,H for ASCII or LABEL
         JSR CHKLBL
         BCS XCONT               ; Continue until end of label or digits
@@ -1644,12 +1504,12 @@ XCONT   INX                     ; skip the '$'
         BEQ @DOOP
         CMP #MINUS
         BNE XCHKOP
-@DOOP   JSR DOPLMN
+@DOOP:  JSR DOPLMN
         CPX #FAIL
         BNE XCONT
-XERR    LDY #SYNTAX             ; argument syntax error
-XDONE   RTS
-XCHKOP  LDY #$00
+XERR:   LDY #SYNTAX             ; argument syntax error
+XDONE:  RTS
+XCHKOP: LDY #$00
         LDA FRFLAG
         CMP #LOBYTE
         BEQ @GETLO
@@ -1657,8 +1517,8 @@ XCHKOP  LDY #$00
         BNE @STORE
         LDA LVALH               ; move LVALH to LVALL
         STA LVALL
-@GETLO  STY LVALH               ; keep LVALL, and zero LVALH
-@STORE  LDA ARGS,X              ; copy rest of args to COMM
+@GETLO: STY LVALH               ; keep LVALL, and zero LVALH
+@STORE: LDA ARGS,X              ; copy rest of args to COMM
         STA COMM,Y
         BEQ @DOVAL
         CMP #SP
@@ -1667,7 +1527,7 @@ XCHKOP  LDY #$00
         INY
         CPX #ARGSZ
         BNE @STORE
-@DOVAL  LDA #$00
+@DOVAL: LDA #$00
         STA COMM,Y
         LDY TEMP3               ; get start index
         LDA #HEX                ; put the '$" back in so subsequent code
@@ -1676,10 +1536,10 @@ XCHKOP  LDY #$00
         LDA LVALH
         BEQ @DOLO
         JSR HX2ASC
-@DOLO   LDA LVALL
+@DOLO:  LDA LVALL
         JSR HX2ASC
         LDX #$00                ; bring back the rest from IOBUF
-@COPY   LDA COMM,X
+@COPY:  LDA COMM,X
         STA ARGS,Y              ; store at offset Y from ARGS
         BEQ XDONE
         INX
@@ -1688,9 +1548,9 @@ XCHKOP  LDY #$00
 
 ; ****************************************
 
-LB2VAL                          ; label to be evaluated is in ARGS + X (X = 0 or 1)
+LB2VAL:                         ; label to be evaluated is in ARGS + X (X = 0 or 1)
         LDY #$00
-@NEXT   CPY #LBLSZ              ; all chars done
+@NEXT:  CPY #LBLSZ              ; all chars done
         BEQ DOLVAL
         JSR CHKLBL              ; has the label finished early?
         BCC @STOP
@@ -1699,12 +1559,12 @@ LB2VAL                          ; label to be evaluated is in ARGS + X (X = 0 or
         LDA ARGS,X              ; can be treated as scratch space
         INY
         BNE @NEXT
-@STOP   LDA #SP                 ; label is in COMM - ensure filled with spaces
-@LOOP   STA COMM,Y              ; Y still points to next byte to process
+@STOP:  LDA #SP                 ; label is in COMM - ensure filled with spaces
+@LOOP:  STA COMM,Y              ; Y still points to next byte to process
         INY
         CPY #LBLSZ
         BNE @LOOP
-DOLVAL  LDA #<COMM              ; now get value for the label
+DOLVAL: LDA #<COMM              ; now get value for the label
         STA STRL
         LDX #$00                ; select global table (#>COMM)
         STX STRH
@@ -1717,18 +1577,18 @@ DOLVAL  LDA #<COMM              ; now get value for the label
         BEQ @LOCAL              ; local symbol
         JSR SYMSCH
         BEQ @FREF               ; if not there, handle as a forward reference
-@FOUND  LDY #SYMSZ
+@FOUND: LDY #SYMSZ
         LDA (TBLL),Y            ; save value
         STA LVALL
         INY
         LDA (TBLL),Y
         STA LVALH
         RTS
-@LOCAL                          ; locals much the same
+@LOCAL:                         ; locals much the same
         LDX #$03                ; select local table
         JSR SYMSCH
         BNE @FOUND              ; if not there, handle as a forward reference
-@FREF   LDA FRFLAG              ; set when patching
+@FREF:  LDA FRFLAG              ; set when patching
         BNE SYMERR              ; can't add FREFs when patching
         JSR PCTOLV              ; default value to PC
         LDA FREFTH              ; store it in the table
@@ -1736,13 +1596,13 @@ DOLVAL  LDA #<COMM              ; now get value for the label
         LDA FREFTL              ; Calculate storage address
         LDX NFREF
         BEQ @CONT               ; no symbols to skip
-@LOOP   CLC
+@LOOP:  CLC
         ADC #SYMSZ+3            ; skip over existing symbols
         BCC @SKIP
         INC MISCH               ; carry bit set - increase high pointer
-@SKIP   DEX
+@SKIP:  DEX
         BNE @LOOP
-@CONT   STA MISCL               ; Reqd address is now in MISCL,H
+@CONT:  STA MISCL               ; Reqd address is now in MISCL,H
         INC NFREF               ; Update FREF count
         LDA NFREF
         CMP #MAXFRF             ; Check for table full
@@ -1758,13 +1618,13 @@ DOLVAL  LDA #<COMM              ; now get value for the label
 
 ; ****************************************
 
-PCSYM
+PCSYM:
         JSR PCTOLV
 ;       JMP STRSYM
 
 ; ****************************************
 
-STRSYM                          ; Store symbol - name at LABEL, value in MISC2L,H
+STRSYM:                         ; Store symbol - name at LABEL, value in MISC2L,H
         LDA #LABEL
         STA MISC2L
         STA STRL
@@ -1776,18 +1636,18 @@ STRSYM                          ; Store symbol - name at LABEL, value in MISC2L,
         CMP #DOT
         BNE @SRCH               ; Starts with a dot, so local
         LDX #$03
-@SRCH   JSR SYMSCH
+@SRCH:  JSR SYMSCH
         BEQ STCONT              ; Not there yet, so ok
-@ERR    PLA
+@ERR:   PLA
         PLA
-SYMERR  LDY #UNKSYM             ; missing symbol error
+SYMERR: LDY #UNKSYM             ; missing symbol error
         BNE SBAD
         ;LDX #FAIL
         ;RTS
-OVFERR  LDY #OVRFLW             ; Symbol table overflow error
-SBAD    LDX #FAIL
+OVFERR: LDY #OVRFLW             ; Symbol table overflow error
+SBAD:   LDX #FAIL
         RTS
-STCONT  LDA #LABEL
+STCONT: LDA #LABEL
         LDX LABEL               ; Global or local?
         CPX #DOT
         BEQ @LSYM               ; Starts with a dot, so local
@@ -1795,34 +1655,34 @@ STCONT  LDA #LABEL
         LDA GSYMTL              ; Make space for next symbol
         SBC #SYMSZ+2            ; skip over existing symbols
         BCS @CONTG              ; Reqd address is now in GSYMTL,H
-@DWNHI  DEC GSYMTH              ; carry bit clear - decrease high pointer
-@CONTG  STA GSYMTL
+@DWNHI: DEC GSYMTH              ; carry bit clear - decrease high pointer
+@CONTG: STA GSYMTL
         INC NGSYM               ; Update Symbol count - overflow on 256 symbols
         BEQ OVFERR              ; Check for table full
         STA MISCL               ; put addres into MISCH,L for saving
         LDA GSYMTH
         STA MISCH
         BNE STORE               ; Always branches - symbol tables cannot be on page zero
-@LSYM   LDA LSYMTH              ; Store symbol in local symbol table
+@LSYM:  LDA LSYMTH              ; Store symbol in local symbol table
         STA MISCH
         LDA LSYMTL              ; Calculate storage address
         LDX NLSYM
         BEQ @CONTL              ; no symbols to skip
-@LOOP   CLC
+@LOOP:  CLC
         ADC #SYMSZ+2            ; skip over existing symbols
         BCC @SKIP
         INC MISCH
-@SKIP   DEX
+@SKIP:  DEX
         BNE @LOOP
-@CONTL  STA MISCL               ; Reqd address is now in MISCL,H
+@CONTL: STA MISCL               ; Reqd address is now in MISCL,H
         INC NLSYM               ; Update Symbol count
         LDA NLSYM
         CMP #MAXSYM             ; Check for table full
         BPL OVFERR
-STORE   LDY #0                  ; First store the symbol string
+STORE:  LDY #0                  ; First store the symbol string
         STY MISC2H
         LDX #SYMSZ
-@MV     LDA (MISC2L),Y          ; move bytes
+@MV:    LDA (MISC2L),Y          ; move bytes
         STA (MISCL),Y
         INY
         DEX
@@ -1837,7 +1697,7 @@ STORE   LDY #0                  ; First store the symbol string
 
 ; ****************************************
 
-CONVRT                          ; convert an ASCII string at ARGS,X
+CONVRT:                         ; convert an ASCII string at ARGS,X
                                 ; of the form $nnnn (1 to 4 digits)
                                 ; return the result in LVALL,H, and preserves X and Y
                                 ; uses COMM area for scratch space
@@ -1850,7 +1710,7 @@ CONVRT                          ; convert an ASCII string at ARGS,X
         STA COMM
         LDY #$00
         STY LVALH
-@BACK   DEX
+@BACK:  DEX
         DEX
         LDA ARGS,X
         CMP #HEX
@@ -1858,17 +1718,17 @@ CONVRT                          ; convert an ASCII string at ARGS,X
         JSR BYT2HX
         SEC
         BCS @SKIP
-@1DIG   JSR AHARGS1             ; one digit
-@SKIP   STA LVALL,Y
+@1DIG:  JSR AHARGS1             ; one digit
+@SKIP:  STA LVALL,Y
         INY
         CPY COMM
         BNE @BACK
-@RET    LDY COMM+1
+@RET:   LDY COMM+1
         RTS
 
 ; ****************************************
 
-SYMSCH                          ; X = 0 for globals
+SYMSCH:                         ; X = 0 for globals
                                 ; X = 3 for locals
         LDA GSYMTL,X            ; get global symbol value
         STA TBLL
@@ -1882,7 +1742,7 @@ SYMSCH                          ; X = 0 for globals
 
 ; ****************************************
 
-FMT2AM                          ; calculate the addressing given
+FMT2AM:                         ; calculate the addressing given
                                 ; the format of the arguments;
                                 ; return format in X, and
                                 ; location to CHKEXT from in A
@@ -1918,7 +1778,7 @@ FMT2AM                          ; calculate the addressing given
         CLC                     ; add 3 for indirect modes
         ADC #$03
         INX
-@SKIP   PHA
+@SKIP:  PHA
         JSR NBYTS               ; count bytes (1 or 2 only)
         TAY                     ; byte count in Y
         DEX
@@ -1927,29 +1787,29 @@ FMT2AM                          ; calculate the addressing given
         BEQ @JSR
         CMP #$38                ; is it JMP?
         BNE @NOJMP
-@JSR                            ;LDY #$2                ; force 2 bytes for these two situations
+@JSR:                           ;LDY #$2                ; force 2 bytes for these two situations
         INY                     ; following code treats Y = 3 the same as Y = 2
-@NOJMP  PLA                     ; mode base back in A
+@NOJMP: PLA                     ; mode base back in A
         INX                     ; check for NBYTS failure
         BEQ FERR
         DEY
         BEQ @1BYT
-@2BYT   CLC
+@2BYT:  CLC
         ADC #$06                ; add 6 to base index for 2 byte modes
-@1BYT   TAY                     ; mode index now in Y
-@CHECK  LDA ARGS,X
+@1BYT:  TAY                     ; mode index now in Y
+@CHECK: LDA ARGS,X
         BEQ @DONE
         CMP #SP
         BNE @CONT
-@DONE   LDA ARGS
+@DONE:  LDA ARGS
         CMP #OPEN               ; brackets must match
         BEQ FERR
-@RET    CPY #$0F
+@RET:   CPY #$0F
         BPL FERR                ; no indirect absolute Y mode
         TYA
         TAX
         RTS
-@CONT   CMP #CLOSE
+@CONT:  CMP #CLOSE
         BNE @MORE
         LDA #SP
         STA ARGS                ; erase brackets now they have
@@ -1957,46 +1817,46 @@ FMT2AM                          ; calculate the addressing given
         LDA ARGS,X
         CMP #COMMA
         BNE @CHECK
-@MORE   LDA ARGS,X
+@MORE:  LDA ARGS,X
         CMP #COMMA
         BNE FERR
         INX
         LDA ARGS,X
         CMP #'X'
         BEQ @ISX
-@ISY    CMP #'Y'
+@ISY:   CMP #'Y'
         BNE FERR
         LDA ARGS
         CMP #OPEN
         BEQ FERR
         STA ARGS-2,X            ; to avoid ,X check below
         INY
-@ISX    INY
+@ISX:   INY
         LDA ARGS-2,X
         CMP #CLOSE
         BEQ FERR
         INX
         BNE @CHECK              ; always
-FERR    LDX #FAIL               ; error message generated upstream
-FRET    RTS
-NBYTS   LDY #$00                ; count bytes using Y
-@LOOP   INX
+FERR:   LDX #FAIL               ; error message generated upstream
+FRET:   RTS
+NBYTS:  LDY #$00                ; count bytes using Y
+@LOOP:  INX
         INY
         JSR AHARGS
         CMP #FAIL
         BNE @LOOP
-@NEXT   TYA
+@NEXT:  TYA
         LSR                     ; divide number by 2
         BEQ FERR                ; zero is an error
         CMP #$03                ; 3 or more is an error
         BCS FERR
-@RET    RTS
+@RET:   RTS
 
 ; ****************************************
 ; *          Utility Routines            *
 ; ****************************************
 
-SEARCH                          ; TBLL,H has the address of the table to search
+SEARCH:                         ; TBLL,H has the address of the table to search
                                 ; and address of record on successful return
                                 ; STRL,H has the address of the search string
                                 ; Search through RECNM records
@@ -2004,8 +1864,9 @@ SEARCH                          ; TBLL,H has the address of the table to search
         LDA RECNM
         BEQ FERR                ; empty table
         LDX #$00                ; Record number
-@CHK1   LDY #$FF                ; Index into entry
-@CHMTCH INY
+@CHK1:  LDY #$FF                ; Index into entry
+@CHMTCH:
+        INY
         CPY RECSIG              ; Have we checked all significant chars?
         BEQ FRET                ; Yes
         LDA (TBLL),Y            ; Load the bytes to compare
@@ -2026,7 +1887,7 @@ SEARCH                          ; TBLL,H has the address of the table to search
 
 ; ****************************************
 
-BYT2HX                          ; convert the ASCII byte (1 or 2 chars) at offset X in
+BYT2HX:                         ; convert the ASCII byte (1 or 2 chars) at offset X in
                                 ; the args field to Hex
                                 ; result in A ($FF for fail)
 
@@ -2040,7 +1901,7 @@ BYT2HX                          ; convert the ASCII byte (1 or 2 chars) at offse
         BNE @CONT
         PLA                     ; just ignore 2nd character
         RTS
-@CONT   STA SCRTCH
+@CONT:  STA SCRTCH
         PLA
         ASL                     ; shift
         ASL
@@ -2051,9 +1912,10 @@ BYT2HX                          ; convert the ASCII byte (1 or 2 chars) at offse
 
 ; ****************************************
 
-AHARGS1 INX                     ; caller needs to DEX
-AHARGS  LDA ARGS,X
-ASC2HX                          ; convert ASCII code in A to a HEX digit
+AHARGS1:
+        INX                     ; caller needs to DEX
+AHARGS: LDA ARGS,X
+ASC2HX:                         ; convert ASCII code in A to a HEX digit
         EOR #$30
         CMP #$0A
         BCC @VALID
@@ -2061,13 +1923,13 @@ ASC2HX                          ; convert ASCII code in A to a HEX digit
         CMP #$FA
         BCC @ERR
         AND #$0F
-@VALID  RTS
-@ERR    LDA #FAIL               ; this value can never be from a single digit,
+@VALID: RTS
+@ERR:   LDA #FAIL               ; this value can never be from a single digit,
         RTS                     ; so ok to indicate error
 
 ; ****************************************
 
-HX2ASC                          ; convert a byte in A into two ASCII characters
+HX2ASC:                         ; convert a byte in A into two ASCII characters
                                 ; store in ARGS,Y and ARGS+1,Y
         PHA                     ; 1st byte.
         LSR
@@ -2076,18 +1938,18 @@ HX2ASC                          ; convert a byte in A into two ASCII characters
         LSR
         JSR DO1DIG
         PLA
-DO1DIG  AND #$0F                ; Print 1 hex digit
+DO1DIG: AND #$0F                ; Print 1 hex digit
         ORA #$30
         CMP #$3A
         BCC @DONE
         ADC #$06
-@DONE   STA ARGS,Y
+@DONE:  STA ARGS,Y
         INY
         RTS
 
 ; ****************************************
 
-EXPMNE                          ; copy the 2 chars at R/LMNETB,X
+EXPMNE:                         ; copy the 2 chars at R/LMNETB,X
                                 ; into LMNE and RMNE, and expand
                                 ; into 3 chars at MNE to MNE+2
         LDA LMNETB,X
@@ -2095,9 +1957,9 @@ EXPMNE                          ; copy the 2 chars at R/LMNETB,X
         LDA RMNETB,X
         STA RMNE
         LDX #$00
-@NEXT   LDA #$00
+@NEXT:  LDA #$00
         LDY #$05
-@LOOP   ASL RMNE
+@LOOP:  ASL RMNE
         ROL LMNE
         ROL
         DEY
@@ -2107,7 +1969,7 @@ EXPMNE                          ; copy the 2 chars at R/LMNETB,X
         LDY PRFLAG
         BEQ @SKIP
         JSR OUTCH               ; print the mnemonic as well
-@SKIP   INX
+@SKIP:  INX
         CPX #$03
         BNE @NEXT
         RTS
@@ -2118,20 +1980,21 @@ EXPMNE                          ; copy the 2 chars at R/LMNETB,X
 ; by Steve Wozniak and Allen Baum (Sep '76)
 ; ****************************************
 
-DISASM
+DISASM:
         JSR ADDARG
         ;BEQ .DODIS
         BEQ DSMBL
-@COPY   JSR LVTOPC
+@COPY:  JSR LVTOPC
 ;.DODIS JMP DSMBL
 ; fall through
 
 ; ****************************************
 
-DSMBL
+DSMBL:
         ;LDA #$13       ; Count for 20 instruction dsmbly
         ;STA COUNT
-@DSMBL2 JSR INSTDSP             ; Disassemble and display instr.
+@DSMBL2:
+        JSR INSTDSP             ; Disassemble and display instr.
         JSR PCADJ
         STA PCL                 ; Update PCL,H to next instr.
         STY PCH
@@ -2146,7 +2009,8 @@ DSMBL
 .endif
         LDA KBD
 
-INSTDSP JSR PRPC                ; Print PCL,H
+INSTDSP:
+        JSR PRPC                ; Print PCL,H
         LDA (PCL,X)             ; Get op code
         TAY
         LSR                     ; * Even/odd test
@@ -2157,7 +2021,7 @@ INSTDSP JSR PRPC                ; Print PCL,H
         ;BEQ ERR                ; 10001001 instr invalid
         AND #$87                ; Mask 3 bits for address mode
         ;ORA #$80       ; * add indexing offset
-@IEVEN  LSR                     ; * LSB into carry for
+@IEVEN: LSR                     ; * LSB into carry for
         TAX                     ; Left/right test below
         LDA MODE,X              ; Index into address mode table
         BCC @RTMODE             ; If carry set use LSD for
@@ -2165,11 +2029,13 @@ INSTDSP JSR PRPC                ; Print PCL,H
         LSR
         LSR                     ; If carry clear use MSD
         LSR
-@RTMODE AND #$0F                ; Mask for 4-bit index
+@RTMODE:
+        AND #$0F                ; Mask for 4-bit index
         BNE @GETFMT             ; $0 for invalid opcodes
-@ERR    LDY #$FC                ; Substitute $FC for invalid op,
+@ERR:   LDY #$FC                ; Substitute $FC for invalid op,
         LDA #$00                ; set print format index to 0
-@GETFMT TAX
+@GETFMT:
+        TAX
         LDA MODE2,X             ; Index into print format table
         STA FORMAT              ; Save for address field format
         AND #$03                ; Mask 2-bit length.  0=1-byte
@@ -2178,10 +2044,11 @@ INSTDSP JSR PRPC                ; Print PCL,H
         JSR GETMNE
         LDY #$00
         PHA                     ; Save mnemonic table index
-@PROP   LDA (PCL),Y
+@PROP:  LDA (PCL),Y
         JSR OUTHEX
         LDX #$01
-@PROPBL JSR PRBL2
+@PROPBL:
+        JSR PRBL2
         CPY LENGTH              ; Print instr (1 to 3 bytes)
         INY                     ; *  in a 12-character field
         BCC @PROP
@@ -2195,58 +2062,65 @@ INSTDSP JSR PRPC                ; Print PCL,H
         JSR PRBLNK              ; Output 3 blanks
         LDY LENGTH
         LDX #$06                ; Count for 6 print format bits
-@PPADR1 CPX #$03
+@PPADR1:
+        CPX #$03
         BEQ @PPADR5             ; If X=3 then print address val
-@PPADR2 ASL FORMAT              ; Test next print format bit
+@PPADR2:
+        ASL FORMAT              ; Test next print format bit
         BCC @PPADR3             ; If 0 don't print
         LDA CHAR1-1,X           ; *  corresponding chars
         JSR OUTCH               ; Output 1 or 2 chars
         LDA CHAR2-1,X           ; *  (If char from char2 is 0,
         BEQ @PPADR3             ; *   don't output it)
         JSR OUTCH
-@PPADR3 DEX
+@PPADR3:
+        DEX
         BNE @PPADR1
         STX PRFLAG              ; reset flag to 0
         RTS                     ; Return if done 6 format bits
-@PPADR4 DEY
+@PPADR4:
+        DEY
         BMI @PPADR2
         JSR OUTHEX              ; Output 1- or 2-byte address
-@PPADR5 LDA FORMAT
+@PPADR5:
+        LDA FORMAT
         CMP #$E8                ; Handle rel addressing mode
         LDA (PCL),Y             ; Special print target adr
         BCC @PPADR4             ; *  (not displacement)
-@RELADR JSR PCADJ3              ; PCL,H + DISPL + 1 to A,Y
+@RELADR:
+        JSR PCADJ3              ; PCL,H + DISPL + 1 to A,Y
         TAX
         INX
         BNE PRNTYX              ; *     +1 to X,Y
         INY
-PRNTYX  TYA
-PRNTAX  JSR OUTHEX              ; Print target adr of branch
-PRNTX   TXA                     ; *  and return
+PRNTYX: TYA
+PRNTAX: JSR OUTHEX              ; Print target adr of branch
+PRNTX:  TXA                     ; *  and return
         JMP OUTHEX
-PRPC    JSR CRLF                ; Output carriage return
+PRPC:   JSR CRLF                ; Output carriage return
         LDA PCH
         LDX PCL
         JSR PRNTAX              ; Output PCL and PCH
-PRBLNK  LDX #$03                ; Blank count
-PRBL2   JSR OUTSP               ; Output a blank
+PRBLNK: LDX #$03                ; Blank count
+PRBL2:  JSR OUTSP               ; Output a blank
         DEX
         BNE PRBL2               ; Loop until count = 0
         RTS
-PCADJ   SEC
-PCADJ2  LDA LENGTH              ; 0=1-byte, 1=2-byte, 2=3-byte
-PCADJ3  LDY PCH
+PCADJ:  SEC
+PCADJ2: LDA LENGTH              ; 0=1-byte, 1=2-byte, 2=3-byte
+PCADJ3: LDY PCH
         TAX                     ; * test displ sign (for rel
         BPL @PCADJ4             ; *  branch).  Extend neg
         DEY                     ; *  by decrementing PCH
-@PCADJ4 ADC PCL
+@PCADJ4:
+        ADC PCL
         BCC @RTS                ; PCL+LENGTH (or displ) + 1 to A
         INY                     ; *  carry into Y (PCH)
-@RTS    RTS
+@RTS:   RTS
 
 ; lookup table for disassembly special cases
 TBLSZ         = $1A
-DISTBL  .byte $80, $41, $4C, $38, $6C, $38, $7C, $38
+DISTBL: .byte $80, $41, $4C, $38, $6C, $38, $7C, $38
         .byte $0A, $30, $2A, $31, $4A, $32, $6A, $33
         .byte $9C, $23, $9E, $23, $04, $20, $0C, $20
         .byte $89, $22
@@ -2261,17 +2135,17 @@ DISTBL  .byte $80, $41, $4C, $38, $6C, $38, $7C, $38
 ;               5: nnnXXXab -> 001abnnn if >= 23
 ;               6: 001abnnn + 1 otherwise
 
-GETMNE                          ; get mnemonic index for opcode in A
+GETMNE:                         ; get mnemonic index for opcode in A
                                 ; on completion, A holds the index
                                 ; into the mnemonic table
         STA TEMP1               ; will need it later
         LDX #TBLSZ              ; check lookup table first
-@LOOP   LDA DISTBL-2,X
+@LOOP:  LDA DISTBL-2,X
         CMP TEMP1
         BNE @SKIP
         LDA DISTBL-1,X          ; got it
         RTS
-@SKIP   DEX
+@SKIP:  DEX
         DEX
         BNE @LOOP
         LDA TEMP1
@@ -2286,7 +2160,7 @@ GETMNE                          ; get mnemonic index for opcode in A
         BNE @NOTC1
         LDA TEMP2               ; high nibble is our index
         RTS
-@NOTC1  LDA TEMP1
+@NOTC1: LDA TEMP1
         AND #$1F
         CMP #$10
         BNE @NOTC2
@@ -2294,23 +2168,23 @@ GETMNE                          ; get mnemonic index for opcode in A
         LSR
         ADC #$39-1              ; since carry is set
         RTS
-@NOTC2  LDA TEMP1
+@NOTC2: LDA TEMP1
         AND #$9F
         BEQ @DOC3
         AND #$0F
         CMP #$0A
         BNE @NOTC3
-@DOC3   LDA TEMP2
+@DOC3:  LDA TEMP2
         CLC
         ADC #$10
         RTS
-@NOTC3  LDX TEMP1               ; does this code end in 10010?
+@NOTC3: LDX TEMP1               ; does this code end in 10010?
         TXA
         AND #$1F
         CMP #$12
         BNE @1
         DEX
-@1      TXA                     ; ? ABCD EFGH - thanks bogax, www.6502.org/forum
+@1:     TXA                     ; ? ABCD EFGH - thanks bogax, www.6502.org/forum
         ASL                     ; A BCDE FGH0
         ADC #$80                ; B ?CDE FGHA
         ROL                     ; ? CDEF GHAB
@@ -2320,14 +2194,14 @@ GETMNE                          ; get mnemonic index for opcode in A
         CMP #$23
         BMI @NOTC5
         RTS
-@NOTC5  TAX
+@NOTC5: TAX
         INX
         TXA
         RTS
 
 ; Data and related constants
 
-MODES                           ; Addressing mode constants
+MODES:                          ; Addressing mode constants
 IMP           = $00
 ACC           = $01
 IMM           = $02             ; #$nn or #'<char>' or #LABEL
@@ -2348,7 +2222,7 @@ NUMMN         = $42             ; number of mnemonics
 
 ; Tables
 
-LMNETB
+LMNETB:
         .byte $82               ; PHP
         .byte $1B               ; CLC
         .byte $83               ; PLP
@@ -2415,7 +2289,7 @@ LMNETB
         .byte $13               ; BNE
         .byte $11               ; BEQ
         .byte $14               ; BRA
-RMNETB
+RMNETB:
         .byte $20               ; PHP
         .byte $06               ; CLC
         .byte $20               ; PLP
@@ -2483,19 +2357,19 @@ RMNETB
         .byte $62               ; BEQ
         .byte $82               ; BRA
 
-MIN                             ; Minimum legal value for MNE for each mode.
+MIN:                            ; Minimum legal value for MNE for each mode.
         .byte $00, $30, $25, $39
         .byte $20, $28, $34
         .byte $28, $28, $28
         .byte $20, $28, $28
         .byte $38, $38
-MAX                             ; Maximum +1 legal value of MNE for each mode.
+MAX:                            ; Maximum +1 legal value of MNE for each mode.
         .byte $1F+1, $33+1, $2F+1, $41+1
         .byte $37+1, $33+1, $35+1
         .byte $2F+1, $2F+1, $2F+1
         .byte $38+1, $33+1, $2F+1
         .byte $38+1, $38+1
-BASE                            ; Base value for each opcode
+BASE:                           ; Base value for each opcode
         .byte $08, $18, $28, $38
         .byte $48, $58, $68, $78
         .byte $88, $98, $A8, $B8
@@ -2513,7 +2387,7 @@ BASE                            ; Base value for each opcode
         .byte $40, $10, $30, $50
         .byte $70, $90, $B0, $D0
         .byte $F0, $80
-OFFSET                          ; Default offset values for each mode,
+OFFSET:                         ; Default offset values for each mode,
                                 ; added to BASE to get the opcode
         .byte $00, $08, $00, $00
         .byte $04, $14, $14
@@ -2533,7 +2407,7 @@ ADJSTZ        = $D0
 ; XXXXXXZ0 instrs
 ; * Z=0, right half-byte
 ; * Z=1, left half-byte
-MODE    .byte $0F, $22, $FF, $33, $CB
+MODE:   .byte $0F, $22, $FF, $33, $CB
         .byte $62, $FF, $73, $03, $22
         .byte $FF, $33, $CB, $66, $FF
         .byte $77, $0F, $20, $FF, $33
@@ -2549,7 +2423,7 @@ MODE    .byte $0F, $22, $FF, $33, $CB
 ; YYXXXZ01 instrs
         .byte $24, $31, $65, $78
 
-MODE2   .byte $00               ; ERR
+MODE2:  .byte $00               ; ERR
         .byte $21               ; IMM
         .byte $81               ; Z-PAG
         .byte $82               ; ABS
@@ -2563,13 +2437,13 @@ MODE2   .byte $00               ; ERR
         .byte $9D               ; REL
         .byte $49               ; (Z-PAG)
         .byte $5A               ; (ABS,X)
-CHAR2   .byte 'Y'
+CHAR2:  .byte 'Y'
         .byte $00
         .byte 'X'
         .byte '$'
         .byte '$'
         .byte $00
-CHAR1   .byte ','
+CHAR1:  .byte ','
         .byte ')'
         .byte ','
         .byte '#'
@@ -2578,16 +2452,16 @@ CHAR1   .byte ','
 ; Special case mnemonics
 SPCNT         = $08             ; duplicate some checks so I can use the same loop above
 ; Opcodes
-SPINC1  .byte $12, $22, $23, $24, $25, $35, $36, $37
+SPINC1: .byte $12, $22, $23, $24, $25, $35, $36, $37
 ; 1st address mode to check
-SPINC2  .byte $0A, $0B, $0B, $05, $0B, $0C, $0B, $0B
+SPINC2: .byte $0A, $0B, $0B, $05, $0B, $0C, $0B, $0B
 ; 2nd address mode to check
-SPINC3  .byte $0A, $05, $05, $05, $05, $0C, $05, $05
+SPINC3: .byte $0A, $05, $05, $05, $05, $0C, $05, $05
 
 ; commands
 
 NUMCMD        = $0D
-CMDS    .byte "NLXEMRDI!$AVP"
+CMDS:   .byte "NLXEMRDI!$AVP"
 
 N1            = NEW-1
 L1            = LIST-1
@@ -2603,7 +2477,7 @@ A1            = ASSEM-1
 V1            = VALUE-1
 P1            = PANIC-1
 
-CMDH    .byte >N1
+CMDH:   .byte >N1
         .byte >L1
         .byte >D1
         .byte >E1
@@ -2617,7 +2491,7 @@ CMDH    .byte >N1
         .byte >V1
         .byte >P1
 
-CMDL    .byte <N1
+CMDL:   .byte <N1
         .byte <L1
         .byte <D1
         .byte <E1
@@ -2640,7 +2514,7 @@ EQU           = '='             ; equate
 MOD           = 'M'             ; start address for subsequent module
 
 NUMDIR        = $05
-DIRS    .byte "BWS=M"
+DIRS:   .byte "BWS=M"
 
 ; Errors
 
@@ -2654,8 +2528,8 @@ MAXERR        = $06
 
 EMSGSZ        = $03             ; The size of the error message strings
 ERPRSZ        = $05             ; The size of the error prefix string
-ERRPRE  .byte " :RRE"
-ERRMSG
+ERRPRE: .byte " :RRE"
+ERRMSG:
 .if UNK_ERR_CHECK
         .byte "UNK"
 .endif
@@ -2666,7 +2540,7 @@ ERRMSG
         .byte "SYM"
 
 MSGSZ         = $21
-MSG     .byte "3.1 NESSEW NEK YB 20C56 REDASURK",CR
+MSG:    .byte "3.1 NESSEW NEK YB 20C56 REDASURK",CR
 
 
 .if MINIMONITOR
@@ -2677,13 +2551,13 @@ MSG     .byte "3.1 NESSEW NEK YB 20C56 REDASURK",CR
 ; ****************************************
 
 NREGS         = $5
-DBGCMD  .byte "PSYXALH"
+DBGCMD: .byte "PSYXALH"
 NDBGCS        = NREGS+2
-FLAGS   .byte "CZIDB"
+FLAGS:  .byte "CZIDB"
         .byte $00               ; A non-printing character - this flag always on
         .byte "VN"
 
-DEBUG
+DEBUG:
         STA SAVA
         STX SAVX
         STY SAVY
@@ -2701,11 +2575,11 @@ DEBUG
         SBC #$0
 .endif
         STA PCH
-@SKIP   TSX
+@SKIP:  TSX
         STX SAVS
-SHOW    JSR CRLF
+SHOW:   JSR CRLF
         LDX #NREGS
-@LOOP   LDA DBGCMD-1,X
+@LOOP:  LDA DBGCMD-1,X
         JSR OUTCH
         JSR PRDASH
         LDA REGS-1,X
@@ -2715,20 +2589,20 @@ SHOW    JSR CRLF
         BNE @LOOP
         LDA SAVP                ; show the flags explicitly as well
         LDX #$08
-@NEXT   ASL
+@NEXT:  ASL
         BCC @SKIP
         PHA
         LDA FLAGS-1,X
         JSR OUTCH
         PLA
-@SKIP   DEX
+@SKIP:  DEX
         BNE @NEXT
         JSR INSTDSP
-GETCMD  JSR CRLF
+GETCMD: JSR CRLF
         JSR PRDASH
         JSR GETCH1
         LDY #NDBGCS
-@LOOP   CMP DBGCMD-1,Y
+@LOOP:  CMP DBGCMD-1,Y
         BEQ DOCMD               ; if we've found a PC or register change command, then run it
         DEY
         BNE @LOOP
@@ -2738,10 +2612,10 @@ GETCMD  JSR CRLF
         BNE @MON
         JSR GETLINE
         JMP SHOW
-@MON    CMP #'$'                ; monitor?
+@MON:   CMP #'$'                ; monitor?
         BNE GETCMD
         JMP MONTOR
-RESTOR  JSR CRLF
+RESTOR: JSR CRLF
         LDX SAVS
         TXS
         LDX SAVX
@@ -2751,9 +2625,9 @@ RESTOR  JSR CRLF
         PLP
         LDA SAVA
         CLI                     ; enable interrupts again
-@RET    JMP (PCL)               ; Simulate the return so we can more easily manipulate the stack
-DOCMD   LDX #$FE
-@LOOP   JSR GETCH1
+@RET:   JMP (PCL)               ; Simulate the return so we can more easily manipulate the stack
+DOCMD:  LDX #$FE
+@LOOP:  JSR GETCH1
         STA ARGS+2,X
         INX
         BNE @LOOP
@@ -2767,23 +2641,23 @@ DOCMD   LDX #$FE
 ; I/O routines
 ; ****************************************
 
-PRDASH
+PRDASH:
         LDA #MINUS
         JMP OUTCH
 
 ; ****************************************
 
 .if MINIMONITOR
-GETCH1  JSR GETCH
+GETCH1: JSR GETCH
         JMP OUTCH
 .endif
 
 ; ****************************************
 
-SHWMOD                          ; Show name of module being assembled
+SHWMOD:                         ; Show name of module being assembled
         JSR CRLF
         LDX #$00
-@LOOP2  LDA LABEL,X
+@LOOP2: LDA LABEL,X
         JSR OUTCH
         INX
         CPX #LBLSZ
@@ -2793,7 +2667,7 @@ SHWMOD                          ; Show name of module being assembled
 
 ; ****************************************
 
-PRLNNM
+PRLNNM:
         LDA LINEH
         JSR PRHEX
         LDA LINEL
@@ -2801,11 +2675,11 @@ PRLNNM
         ;JMP OUTSP
 ; falls through
 
-OUTSP
+OUTSP:
         LDA #SP
         JMP OUTCH
 
-CRLF                            ; Go to a new line.
+CRLF:                           ; Go to a new line.
         LDA #CR                 ; "CR"
 .if APPLE1
         JMP OUTCH
@@ -2815,7 +2689,7 @@ CRLF                            ; Go to a new line.
         JMP OUTCH
 .endif
 
-GETCH                           ; Get a character from the keyboard.
+GETCH:                          ; Get a character from the keyboard.
         LDA KBDRDY
 .if APPLE1
         BPL GETCH
@@ -2859,7 +2733,7 @@ MONPROMPT     = '\'             ;  Prompt character
 
         .res $FF00-*
 
-RESET   CLD                     ;  Clear decimal arithmetic mode
+RESET:  CLD                     ;  Clear decimal arithmetic mode
         CLI
         LDY #$7F                ;  Mask for DSP data direction reg
         STY DSP                 ;   (DDR mode is assumed after reset)
@@ -2868,18 +2742,19 @@ RESET   CLD                     ;  Clear decimal arithmetic mode
         STA DSPCR               ;   positive edge sense/output mode.
 
 
-ESCAPE  LDA #MONPROMPT          ;  Print prompt character
+ESCAPE: LDA #MONPROMPT          ;  Print prompt character
         JSR OUTCH               ;  Output it.
-GET                             ;JSR    CRLF
+GET:                            ;JSR    CRLF
         JSR GETLINE
         BCC ESCAPE
         BCS GET
-GETLINE JSR CRLF
+GETLINE:
+        JSR CRLF
         LDY #0+1                ;  Start a new input line
-BACKSPACE
+BACKSPACE:
         DEY                     ;  Backup text index
         BMI GETLINE             ;  Oops, line's empty, reinitialize
-NEXTCHAR
+NEXTCHAR:
         JSR GETCH1
         STA IN,Y                ;  Add to text buffer
         CMP #CR
@@ -2890,20 +2765,22 @@ NEXTCHAR
         BEQ ESCAPE              ;  Yes
         INY                     ;  Advance text index
         BPL NEXTCHAR            ;  Auto ESC if line longer than 127
-@CONT                           ;  Line received, now let's parse it
+@CONT:                          ;  Line received, now let's parse it
         LDY #<-1                ;  Reset text index
         LDA #0                  ;  Default mode is XAM
         TAX                     ;  X=0
-SETSTOR ASL                     ;  Leaves $7B if setting STOR mode
-SETMODE STA MODEM               ;  Set mode flags
-BLSKIP  INY                     ;  Advance text index
-NEXTITEM
+SETSTOR:
+        ASL                     ;  Leaves $7B if setting STOR mode
+SETMODE:
+        STA MODEM               ;  Set mode flags
+BLSKIP: INY                     ;  Advance text index
+NEXTITEM:
         LDA IN,Y                ;  Get character
         CMP #CR
         BNE @CONT
         SEC
         RTS
-@CONT   ORA #$80
+@CONT:  ORA #$80
         CMP #'.'+$80
         BCC BLSKIP              ;  Ignore everything below "."!
         BEQ SETMODE             ;  Set BLOCK XAM mode ("." = $AE)
@@ -2914,19 +2791,20 @@ NEXTITEM
         STX L                   ;  Clear input value (X=0)
         STX H
         STY YSAVM               ;  Save Y for comparison
-NEXTHEX LDA IN,Y                ;  Get character for hex test
+NEXTHEX:
+        LDA IN,Y                ;  Get character for hex test
         EOR #$30                ;  Map digits to 0-9
         CMP #$0A                ;  Is it a decimal digit?
         BCC DIG                 ;  Yes!
         ADC #$88                ;  Map letter "A"-"F" to $FA-FF
         CMP #$FA                ;  Hex letter?
         BCC NOTHEX              ;  No! Character not hex
-DIG     ASL
+DIG:    ASL
         ASL                     ;  Hex digit to MSD of A
         ASL
         ASL
         LDX #4                  ;  Shift count
-HEXSHIFT
+HEXSHIFT:
         ASL                     ;  Hex digit left, MSB to carry
         ROL L                   ;  Rotate into LSD
         ROL H                   ;  Rotate into MSD's
@@ -2934,28 +2812,30 @@ HEXSHIFT
         BNE HEXSHIFT            ;  No, loop
         INY                     ;  Advance text index
         BNE NEXTHEX             ;  Always taken
-NOTHEX  CPY YSAVM               ;  Was at least 1 hex digit given?
+NOTHEX: CPY YSAVM               ;  Was at least 1 hex digit given?
         BNE @CONT
         CLC                     ;  No! Ignore all, start from scratch
         RTS
-@CONT   BIT MODEM               ;  Test MODE byte
+@CONT:  BIT MODEM               ;  Test MODE byte
         BVC NOTSTOR             ;  B6=0 is STOR, 1 is XAM or BLOCK XAM
         LDA L                   ;  LSD's of hex data
         STA (STL,X)             ;  Store current 'store index'(X=0)
         INC STL                 ;  Increment store index.
         BNE NEXTITEM            ;  No carry!
         INC STH                 ;  Add carry to 'store index' high
-TONEXTITEM
+TONEXTITEM:
         JMP NEXTITEM            ;  Get next command item.
-RUNM    JMP (XAML)              ;  Run user's program
-NOTSTOR BMI XAMNEXT             ;  B7 = 0 for XAM, 1 for BLOCK XAM
+RUNM:   JMP (XAML)              ;  Run user's program
+NOTSTOR:
+        BMI XAMNEXT             ;  B7 = 0 for XAM, 1 for BLOCK XAM
         LDX #2                  ;  Copy 2 bytes
-SETADR  LDA L-1,X               ;  Copy hex data to
+SETADR: LDA L-1,X               ;  Copy hex data to
         STA STL-1,X             ;   'store index'
         STA XAML-1,X            ;   and to 'XAM index'
         DEX                     ;  Next of 2 bytes
         BNE SETADR              ;  Loop unless X = 0
-NXTPRNT BNE PRDATA              ;  NE means no address to print
+NXTPRNT:
+        BNE PRDATA              ;  NE means no address to print
         JSR CRLF
         LDA XAMH                ;  Output high-order byte of address
         JSR OUTHEX
@@ -2963,10 +2843,11 @@ NXTPRNT BNE PRDATA              ;  NE means no address to print
         JSR OUTHEX
         LDA #':'                ;  Print colon
         JSR OUTCH
-PRDATA  JSR OUTSP
+PRDATA: JSR OUTSP
         LDA (XAML,X)            ;  Get data from address (X=0)
         JSR OUTHEX              ;  Output it in hex format
-XAMNEXT STX MODEM               ;  0 -> MODE (XAM mode).
+XAMNEXT:
+        STX MODEM               ;  0 -> MODE (XAM mode).
         LDA XAML                ;  See if there's more to print
         CMP L
         LDA XAMH
@@ -2975,7 +2856,8 @@ XAMNEXT STX MODEM               ;  0 -> MODE (XAM mode).
         INC XAML                ;  Increment 'examine index'
         BNE MOD8CHK             ;  No carry!
         INC XAMH
-MOD8CHK LDA XAML                ;  If address MOD 8 = 0 start new line
+MOD8CHK:
+        LDA XAML                ;  If address MOD 8 = 0 start new line
         AND #$07
         BPL NXTPRNT             ;  Always taken.
 
@@ -2985,19 +2867,19 @@ KBD           = $D010           ; Apple 1 Keyboard character read.
 KBDRDY        = $D011           ; Apple 1 Keyboard data waiting when negative.
 
         .res $FFDC-*
-OUTHEX  PHA                     ; Print 1 hex byte.
+OUTHEX: PHA                     ; Print 1 hex byte.
         LSR
         LSR
         LSR
         LSR
         JSR PRHEX
         PLA
-PRHEX   AND #$0F                ; Print 1 hex digit
+PRHEX:  AND #$0F                ; Print 1 hex digit
         ORA #$30
         CMP #$3A
         BCC OUTCH
         ADC #$06
-OUTCH   BIT DSP                 ;  DA bit (B7) cleared yet?
+OUTCH:  BIT DSP                 ;  DA bit (B7) cleared yet?
         BMI OUTCH               ;  No! Wait for display ready
         STA DSP                 ;  Output character. Sets DA
         RTS
@@ -3008,19 +2890,19 @@ KBD           = IOMEM+4
 KBDRDY        = IOMEM+4
 
         .res $FFDC-*
-OUTHEX  PHA                     ; Print 1 hex byte.
+OUTHEX: PHA                     ; Print 1 hex byte.
         LSR
         LSR
         LSR
         LSR
         JSR PRHEX
         PLA
-PRHEX   AND #$0F                ; Print 1 hex digit
+PRHEX:  AND #$0F                ; Print 1 hex digit
         ORA #$30
         CMP #$3A
         BCC OUTCH
         ADC #$06
-OUTCH   STA PUTCH
+OUTCH:  STA PUTCH
         RTS
 .endif
 

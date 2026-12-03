@@ -1,10 +1,11 @@
 # Krusader 1.3P 65C02.asm (portable version, work in progress)
+*by [Mariano Luna](https://github.com/marianol)* 
 
-`Krusader 1.3P 65C02.asm` is the file for the portable version, on the `portable` branch. It started as a copy of `Krusader 1.3 65C02.asm` and was reformatted for readability only: labels in column 0, instructions in column 8, operands in column 12, trailing comments in column 32, spaces instead of tabs, and lowercase directives. The comment text is untouched. The assembled output is still byte-identical to the original. Platform-specific changes will be made in this file; the other two source files are left as the ca65 port.
+`Krusader 1.3P 65C02.asm` is the file for the portable version, on the `portable` branch. It started as a copy of `Krusader 1.3 65C02.asm` and was reformatted for readability only: labels in column 0, instructions in column 8, operands in column 12, trailing comments in column 32, spaces instead of tabs, and lowercase directives. The comment text is untouched. The assembled output is still byte-identical to the original. Platform-specific changes will be made in this file; the other two source files are left untouched from the ca65 port.
 
 ## KRUSADER ca65 port
 
-Both source files (`Krusader 1.3 65C02.asm` and `krusader 1.3.asm`) were updated by [Mariano Luna](https://github.com/marianol) to assemble with the [cc65](https://cc65.github.io/) toolchain (`ca65`/`ld65`) instead of the Kowalski assembler. The generated code is unchanged: both builds are byte-identical to the Krusader half (last 4 KB) of the ROM images in `ROM/`.
+Both source files (`Krusader 1.3 65C02.asm` and `krusader 1.3.asm`) were modified to assemble with the [cc65](https://cc65.github.io/) toolchain (`ca65`/`ld65`) instead of the Kowalski assembler. The generated code is unchanged: both builds are byte-identical to the Krusader ROM images (last 4 KB) in `ROM/`.
 
 See [CA65_PORT.md](CA65_PORT.md) for the list of source changes, and [PORTING.md](PORTING.md) for the zero page map and platform dependencies (useful when moving to other 6502 SBCs).
 
