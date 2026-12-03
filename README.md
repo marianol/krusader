@@ -1,7 +1,7 @@
-# Krusader 1.3P 65C02.asm (portable version, work in progress)
+# Krusader for ca65, and a portable version (work in progress)
 *by [Mariano Luna](https://github.com/marianol)* 
 
-`Krusader 1.3P 65C02.asm` is the file for the portable version, on the `portable` branch. It started as a copy of `Krusader 1.3 65C02.asm` and was reformatted for readability only: labels in column 0, instructions in column 8, operands in column 12, trailing comments in column 32, spaces instead of tabs, and lowercase directives. The comment text is untouched. The assembled output is still byte-identical to the original. Platform-specific changes will be made in this file; the other two source files are left untouched from the ca65 port.
+The files in this folder are the original sources, modified only so they assemble with ca65 (see below). The [`portable/`](portable/README.md) folder holds a reformatted, restructured version being made easier to port to other 6502 SBCs. It started as a copy of `Krusader 1.3 65C02.asm` and still assembles to the same bytes for the Apple 1 platform.
 
 ## KRUSADER ca65 port
 

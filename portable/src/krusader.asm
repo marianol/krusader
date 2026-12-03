@@ -32,42 +32,21 @@
 
 .define VERSION "1.3P"                  ; Define the version number
 
-.include "defines-Krusader-P.asm"    ; Include HW Constants and Labels
-.include "zeropage-Krusader-P.asm"                   ; Zero page map 
-
-.if INROM
-        .org $F000
-.else
-        .org $7100
-.endif
-        ; .start MAIN
-
-.if INROM
-        MONTOR        = ESCAPE
-.else
-        MONTOR        = $FF1F
-.endif
+.include "platform.inc"                 ; Platform definitions (memory layout, I/O, WozMon), from platforms/<name>/
+.include "defines.asm"                  ; Constants and build switches
+.include "zeropage.asm"                 ; Zero page map
 
 ; ****************************************
 ;       COMMAND SHELL/EDITOR CODE
 ; ****************************************
 
 MAIN:
-.if INROM
-        LDA #$03
+        LDA #CODE_PAGE
         STA CODEH
-        LDA #$20
+        LDA #SRC_PAGE
         STA SRCSTH
-        LDA #$7C
+        LDA #TABLE_PAGE
         STA TABLEH
-.else
-        LDA #$03
-        STA CODEH
-        LDA #$1D
-        STA SRCSTH
-        LDA #$6D
-        STA TABLEH
-.endif
         LDX #MSGSZ
 @NEXT:  LDA MSG-1,X
         JSR OUTCH
@@ -241,13 +220,8 @@ LIST:                           ; L     - list all
         BEQ @RET
         JSR PRNTLN
         JSR UPDTCL
-        LDA KBDRDY
-.if APPLE1
-        BPL @NEXT
-.else
-        BEQ @NEXT
-.endif
-        LDA KBD
+        IF_NO_KEY @NEXT
+        READ_KEY
 @RET:   RTS
 
 ; ****************************************
@@ -2001,13 +1975,8 @@ DSMBL:
         ;DEC COUNT      ; Done first 19 instrs
         ;BNE .DSMBL2    ; * Yes, loop.  Else DSMBL 20th
 
-        LDA KBDRDY              ; Now disassemble until key press
-.if APPLE1
-        BPL @DSMBL2
-.else
-        BEQ @DSMBL2
-.endif
-        LDA KBD
+        IF_NO_KEY @DSMBL2       ; Now disassemble until key press
+        READ_KEY
 
 INSTDSP:
         JSR PRPC                ; Print PCL,H
@@ -2681,242 +2650,34 @@ OUTSP:
 
 CRLF:                           ; Go to a new line.
         LDA #CR                 ; "CR"
-.if APPLE1
-        JMP OUTCH
-.else
+.if SEND_LF
         JSR OUTCH
-        LDA #LF                 ; "LF" - is this needed for the Apple 1?
-        JMP OUTCH
+        LDA #LF                 ; "LF" - not needed on the Apple 1
 .endif
-
+        JMP OUTCH
 GETCH:                          ; Get a character from the keyboard.
-        LDA KBDRDY
-.if APPLE1
-        BPL GETCH
-        LDA KBD
+        IF_NO_KEY GETCH
+        READ_KEY
+.if INMASK <> $FF
         AND #INMASK
-.else
-        BEQ GETCH
 .endif
         RTS
-
-;-------------------------------------------------------------------------
-;
-;  The WOZ Monitor for the Apple 1
-;  Written by Steve Wozniak 1976
-;  Minor adjustments by Ken Wessen to support the minimonitor ! command
-;  Standard entry points are unchanged
-;
-;-------------------------------------------------------------------------
-
-.if INROM
-
-BSA1          = '_'             ;$08            ; backspace
-
-XAML          = $24             ;  Last "opened" location Low
-XAMH          = $25             ;  Last "opened" location High
-STL           = $26             ;  Store address Low
-STH           = $27             ;  Store address High
-L             = $28             ;  Hex value parsing Low
-H             = $29             ;  Hex value parsing High
-YSAVM         = $2A             ;  Used to see if hex value is given
-MODEM         = $2B             ;  $00=XAM, $7F=STOR, $AE=BLOCK XAM
-
-IN            = $0200           ;  Input buffer to $027F
-
-;KBD             =     $D010           ;  PIA.A keyboard input
-;KBDCR           =     $D011           ;  PIA.A keyboard control register
-DSP           = $D012           ;  PIA.B display output register
-DSPCR         = $D013           ;  PIA.B display control register
-
-MONPROMPT     = '\'             ;  Prompt character
-
-        .res $FF00-*
-
-RESET:  CLD                     ;  Clear decimal arithmetic mode
-        CLI
-        LDY #$7F                ;  Mask for DSP data direction reg
-        STY DSP                 ;   (DDR mode is assumed after reset)
-        LDA #$A7                ;  KBD and DSP control register mask
-        STA KBDRDY              ;  Enable interrupts, set CA1, CB1 for
-        STA DSPCR               ;   positive edge sense/output mode.
-
-
-ESCAPE: LDA #MONPROMPT          ;  Print prompt character
-        JSR OUTCH               ;  Output it.
-GET:                            ;JSR    CRLF
-        JSR GETLINE
-        BCC ESCAPE
-        BCS GET
-GETLINE:
-        JSR CRLF
-        LDY #0+1                ;  Start a new input line
-BACKSPACE:
-        DEY                     ;  Backup text index
-        BMI GETLINE             ;  Oops, line's empty, reinitialize
-NEXTCHAR:
-        JSR GETCH1
-        STA IN,Y                ;  Add to text buffer
-        CMP #CR
-        BEQ @CONT
-        CMP #BSA1               ;  Backspace key?
-        BEQ BACKSPACE           ;  Yes
-        CMP #ESC                ;  ESC?
-        BEQ ESCAPE              ;  Yes
-        INY                     ;  Advance text index
-        BPL NEXTCHAR            ;  Auto ESC if line longer than 127
-@CONT:                          ;  Line received, now let's parse it
-        LDY #<-1                ;  Reset text index
-        LDA #0                  ;  Default mode is XAM
-        TAX                     ;  X=0
-SETSTOR:
-        ASL                     ;  Leaves $7B if setting STOR mode
-SETMODE:
-        STA MODEM               ;  Set mode flags
-BLSKIP: INY                     ;  Advance text index
-NEXTITEM:
-        LDA IN,Y                ;  Get character
-        CMP #CR
-        BNE @CONT
-        SEC
-        RTS
-@CONT:  ORA #$80
-        CMP #'.'+$80
-        BCC BLSKIP              ;  Ignore everything below "."!
-        BEQ SETMODE             ;  Set BLOCK XAM mode ("." = $AE)
-        CMP #':'+$80
-        BEQ SETSTOR             ;  Set STOR mode! $BA will become $7B
-        CMP #'R'+$80
-        BEQ RUNM                ;  Run the program! Forget the rest
-        STX L                   ;  Clear input value (X=0)
-        STX H
-        STY YSAVM               ;  Save Y for comparison
-NEXTHEX:
-        LDA IN,Y                ;  Get character for hex test
-        EOR #$30                ;  Map digits to 0-9
-        CMP #$0A                ;  Is it a decimal digit?
-        BCC DIG                 ;  Yes!
-        ADC #$88                ;  Map letter "A"-"F" to $FA-FF
-        CMP #$FA                ;  Hex letter?
-        BCC NOTHEX              ;  No! Character not hex
-DIG:    ASL
-        ASL                     ;  Hex digit to MSD of A
-        ASL
-        ASL
-        LDX #4                  ;  Shift count
-HEXSHIFT:
-        ASL                     ;  Hex digit left, MSB to carry
-        ROL L                   ;  Rotate into LSD
-        ROL H                   ;  Rotate into MSD's
-        DEX                     ;  Done 4 shifts?
-        BNE HEXSHIFT            ;  No, loop
-        INY                     ;  Advance text index
-        BNE NEXTHEX             ;  Always taken
-NOTHEX: CPY YSAVM               ;  Was at least 1 hex digit given?
-        BNE @CONT
-        CLC                     ;  No! Ignore all, start from scratch
-        RTS
-@CONT:  BIT MODEM               ;  Test MODE byte
-        BVC NOTSTOR             ;  B6=0 is STOR, 1 is XAM or BLOCK XAM
-        LDA L                   ;  LSD's of hex data
-        STA (STL,X)             ;  Store current 'store index'(X=0)
-        INC STL                 ;  Increment store index.
-        BNE NEXTITEM            ;  No carry!
-        INC STH                 ;  Add carry to 'store index' high
-TONEXTITEM:
-        JMP NEXTITEM            ;  Get next command item.
-RUNM:   JMP (XAML)              ;  Run user's program
-NOTSTOR:
-        BMI XAMNEXT             ;  B7 = 0 for XAM, 1 for BLOCK XAM
-        LDX #2                  ;  Copy 2 bytes
-SETADR: LDA L-1,X               ;  Copy hex data to
-        STA STL-1,X             ;   'store index'
-        STA XAML-1,X            ;   and to 'XAM index'
-        DEX                     ;  Next of 2 bytes
-        BNE SETADR              ;  Loop unless X = 0
-NXTPRNT:
-        BNE PRDATA              ;  NE means no address to print
-        JSR CRLF
-        LDA XAMH                ;  Output high-order byte of address
-        JSR OUTHEX
-        LDA XAML                ;  Output low-order byte of address
-        JSR OUTHEX
-        LDA #':'                ;  Print colon
-        JSR OUTCH
-PRDATA: JSR OUTSP
-        LDA (XAML,X)            ;  Get data from address (X=0)
-        JSR OUTHEX              ;  Output it in hex format
-XAMNEXT:
-        STX MODEM               ;  0 -> MODE (XAM mode).
-        LDA XAML                ;  See if there's more to print
-        CMP L
-        LDA XAMH
-        SBC H
-        BCS TONEXTITEM          ;  Not less! No more data to output
-        INC XAML                ;  Increment 'examine index'
-        BNE MOD8CHK             ;  No carry!
-        INC XAMH
-MOD8CHK:
-        LDA XAML                ;  If address MOD 8 = 0 start new line
-        AND #$07
-        BPL NXTPRNT             ;  Always taken.
-
-.if APPLE1
-; Apple 1 I/O values
-KBD           = $D010           ; Apple 1 Keyboard character read.
-KBDRDY        = $D011           ; Apple 1 Keyboard data waiting when negative.
-
-        .res $FFDC-*
-OUTHEX: PHA                     ; Print 1 hex byte.
+.if !WOZMON_IN_ROM              ; Without WozMon in ROM, provide the hex printing routines
+OUTHEX:                         ; Print 1 hex byte.
+        PHA
         LSR
         LSR
         LSR
         LSR
         JSR PRHEX
         PLA
-PRHEX:  AND #$0F                ; Print 1 hex digit
+PRHEX:                          ; Print 1 hex digit
+        AND #$0F
         ORA #$30
         CMP #$3A
-        BCC OUTCH
+        BCC @OUT
         ADC #$06
-OUTCH:  BIT DSP                 ;  DA bit (B7) cleared yet?
-        BMI OUTCH               ;  No! Wait for display ready
-        STA DSP                 ;  Output character. Sets DA
-        RTS
-.else
-IOMEM         = $E000
-PUTCH         = IOMEM+1
-KBD           = IOMEM+4
-KBDRDY        = IOMEM+4
-
-        .res $FFDC-*
-OUTHEX: PHA                     ; Print 1 hex byte.
-        LSR
-        LSR
-        LSR
-        LSR
-        JSR PRHEX
-        PLA
-PRHEX:  AND #$0F                ; Print 1 hex digit
-        ORA #$30
-        CMP #$3A
-        BCC OUTCH
-        ADC #$06
-OUTCH:  STA PUTCH
-        RTS
+@OUT:   JMP OUTCH
 .endif
+.include "rom.asm"              ; Platform code: monitor, I/O drivers, vectors (from platforms/<name>/)
 
-.if MINIMONITOR
-        .res $FFFA-*            ; INTERRUPT VECTORS
-        .word $0F00
-        .word RESET
-        .word DEBUG
-.endif
-.else
-; Apple 1 I/O values
-OUTCH         = $FFEF           ; Apple 1 Echo
-PRHEX         = $FFE5           ; Apple 1 Echo
-OUTHEX        = $FFDC           ; Apple 1 Print Hex Byte Routine
-KBD           = $D010           ; Apple 1 Keyboard character read.
-KBDRDY        = $D011           ; Apple 1 Keyboard data waiting when negative.
-.endif                          ; inrom

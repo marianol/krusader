@@ -1,6 +1,6 @@
-; KRUSADER - zeropage-Krusader-P.asm
+; KRUSADER - zeropage.asm
 ; This file contains the ZP variables definition used in the portable 
-; version of KRUSADER (Krusader 1.3P 65C02.asm)
+; version of KRUSADER (krusader.asm)
 ; 
 ;
 ; KRUSADER - An Editor/Assembler/Disassembler for the Replica 1
