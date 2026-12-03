@@ -4,6 +4,12 @@
 ; Companion files in this folder: rom.asm (platform code) and krusader.cfg (linker layout).
 
 ; ---------------------------------------------------------------------------
+; Segment that holds Krusader (the core code and rom.asm). It is "CODE" unless a
+; link with other programs needs a unique name. krusader.cfg places it.
+; ---------------------------------------------------------------------------
+.define KRUSADER_SEGMENT "CODE"
+
+; ---------------------------------------------------------------------------
 ; Memory layout. High bytes only, the low bytes are $00.
 ; ---------------------------------------------------------------------------
 CODE_PAGE     = $03             ; where assembled code is stored

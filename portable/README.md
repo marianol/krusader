@@ -39,9 +39,11 @@ Copy `platforms/template/` to `platforms/<name>/` and edit it. Its [README](plat
 | Symbol | Meaning |
 |---|---|
 | `CODE_PAGE`, `SRC_PAGE`, `TABLE_PAGE` | High bytes of the assembled code area, the source storage, and the symbol table boundary. |
-| `WOZMON_IN_ROM` | 1 if a WozMon with the standard entry points is in ROM at $FF00-$FFFF. Krusader then uses `PRBYTE` ($FFDC) as `OUTHEX` and `PRHEX` ($FFE5) and leaves out its own copies. 0 if not: Krusader builds `OUTHEX` and `PRHEX` on top of `OUTCH`. |
+| `WOZMON_IN_ROM` | 1 if a WozMon is in ROM. Krusader then uses its `PRBYTE` as `OUTHEX` and its `PRHEX`, and leaves out its own copies. They are at the standard Apple 1 addresses ($FFDC and $FFE5) unless the platform sets `W_PRBYTE` and `W_PRHEX` to the real addresses (any routines with the same job will do, for example BIOS routines). 0 if there is no WozMon: Krusader builds `OUTHEX` and `PRHEX` on top of `OUTCH`. |
 | `OUTCH` | Address of the routine that prints the character in A. Must preserve A, X and Y. |
 | `GETKEY` | Address of the non-blocking key read (a label in `rom.asm`, or an address in `platform.inc`). Returns C=1 and the character in A if a key was pressed, C=0 (A undefined) if not. Must preserve X and Y. |
+| `KRUSADER_SEGMENT` | `.define KRUSADER_SEGMENT "CODE"`: the segment that holds Krusader and `rom.asm`. Use another name if it is linked with programs that also use `CODE` (see the simple6502 platform). `krusader.cfg` must place it. |
+| `PLATFORM_ZEROPAGE` | Optional. Define it (`PLATFORM_ZEROPAGE = 1`) and provide `zeropage.inc`, and that map is used instead of `src/zeropage.asm`. Needed if the board's own zero page use collides with Krusader's. Copy `src/zeropage.asm` and move what has to move (IOBUF must stay at $00, and the blocks marked contiguous must stay together). |
 | `SEND_LF` | 1 if a new line sends CR and LF, 0 for CR only. |
 | `MONTOR`, `GETLINE` | Monitor entry, and a routine that reads and runs one monitor line and then returns. Used by the shell `$` and `!` commands and by the mini-monitor. Always required, even with `MINIMONITOR` off, because both commands are in the shell's command table. |
 

@@ -5,6 +5,12 @@
 ; Edit every value below that does not match your board. See README.md in this folder.
 
 ; ---------------------------------------------------------------------------
+; Segment that holds Krusader (the core code and rom.asm). It is "CODE" unless a
+; link with other programs needs a unique name. krusader.cfg places it.
+; ---------------------------------------------------------------------------
+.define KRUSADER_SEGMENT "CODE"
+
+; ---------------------------------------------------------------------------
 ; 1. Memory layout. High bytes only: the low byte of each area is $00.
 ;    The default suits a board with RAM at $0000-$7FFF.
 ; ---------------------------------------------------------------------------
@@ -20,6 +26,9 @@ TABLE_PAGE    = $7C             ; Symbol table boundary. Needs about 1 KB above 
 ;    0: there is none. Krusader builds OUTHEX and PRHEX on top of your OUTCH.
 ; ---------------------------------------------------------------------------
 WOZMON_IN_ROM = 0
+; With WozMon at other addresses than the standard ones, say where its routines are:
+; W_PRBYTE = $xxxx     ; print A as two hex digits (WozMon PRBYTE)
+; W_PRHEX  = $xxxx     ; print the low nibble of A as a hex digit (WozMon PRHEX)
 
 ; ---------------------------------------------------------------------------
 ; 3. Console I/O.

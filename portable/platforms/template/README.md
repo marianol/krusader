@@ -27,7 +27,8 @@ Included first. It must not contain code or data. It sets:
 | `CODE_PAGE` | High byte of where assembled programs are stored (low byte is $00). It must be RAM that your programs can use. Default $03. |
 | `SRC_PAGE` | High byte of where the source is stored. It grows upwards. Needs a large block of free RAM above it. Default $20. |
 | `TABLE_PAGE` | High byte of the symbol table boundary. Global symbols grow down from it, and about 1 KB above it holds the local symbols and forward references. Default $7C, so RAM must reach $7FFF. |
-| `WOZMON_IN_ROM` | 1 if a standard WozMon is in ROM at $FF00-$FFFF, 0 if not. With 1 Krusader uses its `PRBYTE` and `PRHEX`. With 0 it includes its own. |
+| `WOZMON_IN_ROM` | 1 if a WozMon is in ROM, 0 if not. With 1 Krusader uses its `PRBYTE` and `PRHEX` (at $FFDC and $FFE5, or at the addresses you give in `W_PRBYTE` and `W_PRHEX`). With 0 it includes its own. |
+| `KRUSADER_SEGMENT` | The segment that holds Krusader. `"CODE"` is fine unless you link with other programs. |
 | `SEND_LF` | 1 if the console needs CR+LF for a new line (most terminals), 0 for CR only. |
 | `MONTOR` | Where the shell `$` command jumps. Never has to return. Without a monitor, use `SHELL`. |
 

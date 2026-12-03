@@ -23,9 +23,17 @@ BRKAS2        = 1               ; if 1, BRK will assemble to two $00 bytes
 ; location at the top of memory, so Krusader does not carry its own copies.
 ; OUTCH (ECHO) comes from the platform.
 ; ---------------------------------------------------------------------------
+; A WozMon that is somewhere else can be used by setting W_PRBYTE and W_PRHEX
+; in platform.inc.
 .if WOZMON_IN_ROM
-OUTHEX        = $FFDC           ; WozMon PRBYTE: print A as two hex digits
-PRHEX         = $FFE5           ; WozMon PRHEX: print the low nibble of A as a hex digit
+.ifndef W_PRBYTE
+W_PRBYTE      = $FFDC           ; WozMon PRBYTE: print A as two hex digits
+.endif
+.ifndef W_PRHEX
+W_PRHEX       = $FFE5           ; WozMon PRHEX: print the low nibble of A as a hex digit
+.endif
+OUTHEX        = W_PRBYTE
+PRHEX         = W_PRHEX
 .endif
 ; Constants
 

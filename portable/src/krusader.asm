@@ -34,7 +34,12 @@
 
 .include "platform.inc"                 ; Platform definitions (memory layout, I/O, WozMon), from platforms/<name>/
 .include "defines.asm"                  ; Constants and build switches
+.ifdef PLATFORM_ZEROPAGE
+.include "zeropage.inc"                 ; Zero page map of the platform
+.else
 .include "zeropage.asm"                 ; Zero page map
+.endif
+.segment KRUSADER_SEGMENT               ; All of Krusader goes in this segment (platform.inc)
 
 ; ****************************************
 ;       COMMAND SHELL/EDITOR CODE
