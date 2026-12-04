@@ -118,18 +118,23 @@ index 051d27e..cb4b417 100644
 +; The jump table slot BIOS_KRUSADER goes there. Krusader checks at link time that it really starts here.
 +KRUSADER_START      = $CC00
 diff --git a/firmware/make_rom.sh b/firmware/make_rom.sh
-index b95b5f6..5e5334e 100755
+index b95b5f6..f347582 100755
 --- a/firmware/make_rom.sh
 +++ b/firmware/make_rom.sh
-@@ -32,6 +32,17 @@ ca65 --cpu 65C02 -I . -l out/BIOS.lst -o out/BIOS.o BIOS.s
+@@ -32,6 +32,22 @@ ca65 --cpu 65C02 -I . -l out/BIOS.lst -o out/BIOS.o BIOS.s
  echo "Assembling BASIC."
  # -I basic : the BASIC sources. BASIC sets its own CPU (.setcpu "6502") in msbasic.s
  ca65 -I . -I basic -o out/BASIC.o basic/msbasic.s
-+# Krusader is optional. KRUSADER_DIR is the Krusader repository (its portable/ folder), default ./krusader.
-+# Its simple6502 platform folder has the platform.inc, rom.asm and zeropage.inc it needs.
++# Krusader is optional. Either link its object, built by its repository (portable/out/simple6502/krusader.o):
++#   KRUSADER_OBJ=/path/to/krusader.o ./make_rom.sh
++# or assemble it from its source: KRUSADER_DIR is the Krusader repository (its portable/ folder), default
++# ./krusader. Its simple6502 platform folder has the platform.inc, rom.asm and zeropage.inc it needs.
 +objs="out/BIOS.o out/BASIC.o"
 +krusader="${KRUSADER_DIR:-krusader}"
-+if [[ -f "$krusader/src/krusader.asm" ]]; then
++if [[ -n "${KRUSADER_OBJ-}" ]]; then
++    echo "Linking the Krusader object $KRUSADER_OBJ."
++    objs="$objs $KRUSADER_OBJ"
++elif [[ -f "$krusader/src/krusader.asm" ]]; then
 +    echo "Assembling Krusader."
 +    ca65 --cpu 65C02 -I . -I "$krusader/platforms/simple6502" -o out/KRUSADER.o "$krusader/src/krusader.asm"
 +    objs="$objs out/KRUSADER.o"

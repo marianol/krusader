@@ -16,7 +16,7 @@ A reformatted and restructured copy of `Krusader 1.3 65C02.asm` ((c) 2009 Ken We
     │   ├── platform.inc            memory layout, I/O addresses and switches (definitions only)
     │   ├── rom.asm                 platform code: monitor, display driver, vectors
     │   └── krusader.cfg            ld65 memory layout (ROM address and size, fixed segments)
-    └── out/<platform>/             build output (only the .bin is tracked)
+    └── out/<platform>/             build output (the .bin, .o and .map are tracked)
 
 `platforms/apple1` is the original Replica 1 build. `platforms/simple6502` is for the [simple6502](https://github.com/marianol/simple6502) SBC, built into its ROM (it needs a BIOS update, see its README). `platforms/template` is a generic example and a starting point for a new board.
 

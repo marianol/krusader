@@ -1,0 +1,32 @@
+Modules list:
+-------------
+krusader.o:
+    CODE              Offs=000000  Size=000EDF  Align=00001  Fill=0000
+    WOZMON            Offs=000000  Size=0000DB  Align=00001  Fill=0000
+    WOZIO             Offs=000000  Size=00001C  Align=00001  Fill=0000
+    VECTORS           Offs=000000  Size=000006  Align=00001  Fill=0000
+
+
+Segment list:
+-------------
+Name                   Start     End    Size  Align
+----------------------------------------------------
+CODE                  00F000  00FEDE  000EDF  00001
+WOZMON                00FF00  00FFDA  0000DB  00001
+WOZIO                 00FFDC  00FFF7  00001C  00001
+VECTORS               00FFFA  00FFFF  000006  00001
+
+
+Exports list by name:
+---------------------
+
+
+
+Exports list by value:
+----------------------
+
+
+
+Imports list:
+-------------
+

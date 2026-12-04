@@ -20,7 +20,7 @@ The BIOS already has what else Krusader needs: `BIOS_SERIAL_NIBBLE` (the PRHEX),
 | `bios_jumptable.inc` | `BIOS_KRUSADER` ($803C), `BIOS_BRK_VECTOR` ($EC) and `KRUSADER_START` ($CC00). |
 | `zeropage.s` | `BRK_VECTOR`, 2 bytes at $EC-$ED after `GETLINE_FLAGS`, in the BIOS system block. |
 | `simple6502.cfg` | The `ROM` region shrinks to $8000-$CBFF. A `KRUSADER` region at $CC00-$DBFF has the segments `KRUSHEADER` and `KRUSADER`. |
-| `make_rom.sh` | Assembles and links Krusader if it finds it (`KRUSADER_DIR`, default `./krusader`). Without it, it builds as before. |
+| `make_rom.sh` | Links Krusader if it can. `KRUSADER_OBJ=/path/to/krusader.o` links the object built by the Krusader repository (`portable/out/simple6502/krusader.o`, it is committed there). Otherwise it assembles the source from `KRUSADER_DIR` (default `./krusader`). With neither, it builds as before. |
 
 ## New jump table entry
 

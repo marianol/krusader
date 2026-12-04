@@ -64,7 +64,12 @@ The BIOS IRQ handler jumps through `BIOS_BRK_VECTOR` ($EC) for a `BRK`. Krusader
 
     ./build.sh simple6502       # out/simple6502/krusader.bin, a 32 KB image with only Krusader in it
 
-To build it into the ROM with the BIOS and BASIC, apply the BIOS update and run the BIOS's `make_rom.sh` with `KRUSADER_DIR` set to this repository's `portable` folder. `make_rom.sh` then assembles Krusader with `-I <firmware> -I <portable>/platforms/simple6502` and links it with the BIOS and BASIC.
+The build leaves `out/simple6502/krusader.o`, the object the BIOS build links, and `krusader.map`. Both are committed, with the `.bin`. To build the whole ROM, apply the BIOS update and run the BIOS's `make_rom.sh` in one of two ways:
+
+    KRUSADER_OBJ=/path/to/portable/out/simple6502/krusader.o ./make_rom.sh   # link the committed object
+    KRUSADER_DIR=/path/to/portable ./make_rom.sh                             # assemble from source
+
+The object has the BIOS jump table addresses from `include/bios_jumptable.inc` built in, so it has to be rebuilt if the jump table changes.
 
 ## Tested
 

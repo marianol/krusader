@@ -1,0 +1,28 @@
+Modules list:
+-------------
+krusader.o:
+    KRUSADER          Offs=000000  Size=000F11  Align=00001  Fill=0000
+    KRUSHEADER        Offs=000000  Size=000003  Align=00001  Fill=0000
+
+
+Segment list:
+-------------
+Name                   Start     End    Size  Align
+----------------------------------------------------
+KRUSHEADER            00CC00  00CC02  000003  00001
+KRUSADER              00CC03  00DB13  000F11  00001
+
+
+Exports list by name:
+---------------------
+
+
+
+Exports list by value:
+----------------------
+
+
+
+Imports list:
+-------------
+
