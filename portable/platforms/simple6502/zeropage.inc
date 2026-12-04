@@ -3,7 +3,7 @@
 ; the global symbol table pointers (6 bytes) are at $5C-$61 instead of $E9-$EE, because
 ; $E9 and $EA are BASIC_STARTED and MACHINE_CONFIG, $EB is GETLINE_FLAGS and $EC-$ED are the BRK vector.
 ;
-; Krusader's variables overlap the BIOS monitor ($24-$2B WozMon, $30-$35 Intel HEX, $40-$46
+; Krusader's variables overlap the BIOS monitor ($24-$2D WozMon, $30-$35 Intel HEX, $40-$46
 ; register print) and BASIC ($4A-$DD). None of them run at the same time as Krusader, and
 ; their variables are initialised by each of them when they start. The BIOS system variables
 ; ($E0-$ED: TOCKS, RAM_SIZE, the RX pointers, PTR_TX, BASIC_STARTED, MACHINE_CONFIG,

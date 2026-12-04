@@ -2,7 +2,7 @@
 
 Krusader for [simple6502](https://github.com/marianol/simple6502): a 65C02 at 1.8432 MHz, 31.75 KB of RAM, a MC68B50 ACIA console, and a 32 KB ROM with the BIOS, MS BASIC and WozMon. Krusader lives in the ROM and uses the BIOS for the console.
 
-This platform needs a BIOS update on top of BIOS v0.12.1, in two patches in [`bios-update/`](bios-update/README.md): the BRK path and the way to start Krusader, and WozMon changes for the `!` command. Until it is applied, this platform assembles but does not run.
+This platform needs a small BIOS update on top of BIOS v0.13.0, a patch in [`bios-update/`](bios-update/README.md): the BRK path and the way to start Krusader. Until it is applied, this platform assembles but does not run.
 
 ## Files
 
@@ -31,7 +31,7 @@ BASIC takes the ROM up to the monitor, so Krusader is placed below it rather tha
 
 ## Using it
 
-From WozMon type `K` (or `CC00 R`). `$` in the Krusader shell goes back to WozMon, `K` returns to Krusader with the source intact. The shell `!` and the mini-monitor `!` read a WozMon line (examine, store, run), run it and come back. An empty line cancels. That needs the second BIOS patch.
+From WozMon type `K` (or `CC00 R`). `$` in the Krusader shell goes back to WozMon, `K` returns to Krusader with the source intact. The shell `!` and the mini-monitor `!` read a WozMon line (examine, store, run), run it and come back. An empty line cancels.
 
 The terminal must send CR for Enter. Lowercase is converted to uppercase and DEL is converted to backspace, by `GETKEY`. Line feeds are dropped.
 
@@ -46,7 +46,7 @@ The sample programs in the manual call `JSR $FFEF`. Here call `BIOS_SERIAL_OUT` 
 | `OUTHEX` (`W_PRBYTE`) | `BIOS_SERIAL_HEX` ($800F), as WozMon's `PRBYTE`. |
 | `PRHEX` (`W_PRHEX`) | `BIOS_SERIAL_NIBBLE` ($8036). |
 | `MONTOR` | `BIOS_MONITOR` ($8003). |
-| `GETLINE` | `BIOS_SERIAL_GETLINE` ($8033) reads the line, then `BIOS_WOZ_RUNLINE` ($803C, new) runs it. |
+| `GETLINE` | `BIOS_SERIAL_GETLINE` ($8033) reads the line, then `BIOS_WOZ_RUNLINE` ($8039) runs it. |
 
 `WOZMON_IN_ROM` is 1 with `W_PRBYTE` and `W_PRHEX` overridden, so Krusader carries no copy of the hex routines.
 
@@ -68,4 +68,4 @@ To build it into the ROM with the BIOS and BASIC, apply the BIOS update and run 
 
 ## Tested
 
-In an emulator (py65 with a simulated ACIA), with the BIOS update applied: BIOS boot, `K` from WozMon, entering, listing, assembling and running a program that prints through `BIOS_SERIAL_OUT`, a `BRK` into the mini-monitor and `R` back to the shell, `D` (hex through the BIOS routines), `$` to WozMon and `K` back. The BIOS variables (`MACHINE_CONFIG`, `BASIC_STARTED`, `RAM_SIZE`) are unchanged afterwards. The BIOS tests (`test/run_tests.sh`) pass with the update. Not run on the board.
+In an emulator (py65 with a simulated ACIA), with BIOS v0.13.0 and the update applied: BIOS boot, `K` from WozMon, entering, listing, assembling and running a program that prints through `BIOS_SERIAL_OUT`, a `BRK` into the mini-monitor and `R` back to the shell, `D` (hex through the BIOS routines), the mini-monitor `!` command (examine, store, an empty line, and running a program), `$` to WozMon and `K` back. The BIOS variables (`MACHINE_CONFIG`, `BASIC_STARTED`, `RAM_SIZE`) are unchanged afterwards. The BIOS tests (`test/run_tests.sh`) pass with the update. Not run on the board.

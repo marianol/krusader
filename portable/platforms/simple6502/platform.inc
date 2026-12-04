@@ -55,3 +55,4 @@ SEND_LF       = 1               ; A terminal needs CR+LF
 ; runs it with BIOS_WOZ_RUNLINE, for the ! command.
 ; ---------------------------------------------------------------------------
 MONTOR        = BIOS_MONITOR
+IN_BUF        = $0200           ; Where BIOS_SERIAL_GETLINE puts the line: IN_BUF in the BIOS defines_simple6502.s

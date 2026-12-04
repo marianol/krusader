@@ -72,5 +72,7 @@ GETKEY:
 ; ---------------------------------------------------------------------------
 GETLINE:
         LDA #GETLINE_UPPER
-        JSR BIOS_SERIAL_GETLINE
+        JSR BIOS_SERIAL_GETLINE ; the line is in IN_BUF, null-terminated
+        LDA #<IN_BUF
+        LDX #>IN_BUF
         JMP BIOS_WOZ_RUNLINE    ; returns to our caller

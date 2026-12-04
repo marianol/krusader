@@ -1,5 +1,5 @@
 diff --git a/firmware/BIOS.s b/firmware/BIOS.s
-index c0b468c..2b59181 100644
+index 55ba644..93bd634 100644
 --- a/firmware/BIOS.s
 +++ b/firmware/BIOS.s
 @@ -70,6 +70,10 @@ reset:
@@ -13,7 +13,7 @@ index c0b468c..2b59181 100644
    ldx #$FF          ; A2 FF
    txs               ; 9A      set the stack start
    jsr post          ; do the rest of POST (RAM walk)
-@@ -596,6 +600,8 @@ cmd_dispatch:
+@@ -604,6 +608,8 @@ cmd_dispatch:
    beq @save
    cmp #'X'          ; exit to BASIC?
    beq @basic
@@ -22,16 +22,16 @@ index c0b468c..2b59181 100644
    rts               ; not a command, back to WozMon hex parse (A,X intact)
  @run:
    jsr @run_sub      ; JSR so an RTS from the user program returns here
-@@ -615,6 +621,8 @@ cmd_dispatch:
+@@ -623,6 +629,8 @@ cmd_dispatch:
    jmp J_BASIC_WARM  ; yes, back to the READY prompt, program and variables kept
  @basic_cold:
    jmp J_BASIC_COLD  ; first time, start BASIC
 +@krusader:
 +  jmp J_KRUSADER    ; Krusader resets the stack itself, like BASIC
- 
- ; ### Intel HEX Load/Save ###
- 
-@@ -886,6 +894,17 @@ irq_handler:
+ ; WOZ_EXIT:
+ ; Ends an R, L or S command. cmd_dispatch was called from WOZ_RUNLINE, so drop its return
+ ; address and return to the caller of WOZ_RUNLINE with C=1 (the line was run). The monitor
+@@ -903,6 +911,17 @@ irq_handler:
      pha                   ; save A, X and Y, in this order
      phx
      phy
@@ -49,7 +49,7 @@ index c0b468c..2b59181 100644
      ; Was it VIA1 Timer 1? Check IFR bit 6. (If the VIA is absent this reads
      ; open bus, but then it is not an IRQ source so the board won't assert IRQ.)
      lda VIA1_IFR
-@@ -906,6 +925,11 @@ irq_handler:
+@@ -923,6 +942,11 @@ irq_handler:
      pla
      rti         ; 40 
  
@@ -62,45 +62,45 @@ index c0b468c..2b59181 100644
  nmi_handler:
      nop       ; EA
 diff --git a/firmware/bios_header.s b/firmware/bios_header.s
-index 973687b..1966fd1 100644
+index 6ad12c5..f47241c 100644
 --- a/firmware/bios_header.s
 +++ b/firmware/bios_header.s
-@@ -29,6 +29,7 @@
- ; 16    $8030    J_VIA_WRITE   - write port (X = VIA index, Y = port 0/1, A = data)
+@@ -30,6 +30,7 @@
  ; 17    $8033    J_SERIAL_GETLINE - read a line into IN_BUF (A = GETLINE_* flags, Y = length)
  ; 18    $8036    J_SERIAL_NIBBLE - transmit the low nibble of A as one ASCII hex digit
-+; 19    $8039    J_KRUSADER    - start Krusader, the editor/assembler/disassembler
+ ; 19    $8039    J_WOZ_RUNLINE - run the WozMon line at A (low) / X (high) (C=1 done, C=0 bad input)
++; 20    $803C    J_KRUSADER    - start Krusader, the editor/assembler/disassembler
  ;
  ; The equates for these addresses live in bios_jumptable.inc for programs to
  ; include. The .asserts at the end of this file stop the build if the two get
-@@ -55,6 +56,7 @@ J_VIA_READ:    jmp via_read         ; slot 15 $802D
- J_VIA_WRITE:   jmp via_write        ; slot 16 $8030
+@@ -57,6 +58,7 @@ J_VIA_WRITE:   jmp via_write        ; slot 16 $8030
  J_SERIAL_GETLINE: jmp serial_getline ; slot 17 $8033
  J_SERIAL_NIBBLE: jmp serial_out_nibble ; slot 18 $8036
-+J_KRUSADER:    jmp KRUSADER_START   ; slot 19 $8039  Krusader's own entry, $CC00
+ J_WOZ_RUNLINE: jmp WOZ_RUNLINE      ; slot 19 $8039
++J_KRUSADER:    jmp KRUSADER_START   ; slot 20 $803C  Krusader's own entry, $CC00
  
  ; Keep MONITOR as an alias for existing code that referenced it.
  MONITOR = J_MONITOR
-@@ -80,4 +82,6 @@ MONITOR = J_MONITOR
- .assert J_VIA_WRITE   = BIOS_VIA_WRITE,   lderror, "jump table slot 16 does not match bios_jumptable.inc"
+@@ -83,4 +85,6 @@ MONITOR = J_MONITOR
  .assert J_SERIAL_GETLINE = BIOS_SERIAL_GETLINE, lderror, "jump table slot 17 does not match bios_jumptable.inc"
  .assert J_SERIAL_NIBBLE = BIOS_SERIAL_NIBBLE, lderror, "jump table slot 18 does not match bios_jumptable.inc"
-+.assert J_KRUSADER    = BIOS_KRUSADER,    lderror, "jump table slot 19 does not match bios_jumptable.inc"
+ .assert J_WOZ_RUNLINE = BIOS_WOZ_RUNLINE, lderror, "jump table slot 19 does not match bios_jumptable.inc"
++.assert J_KRUSADER    = BIOS_KRUSADER,    lderror, "jump table slot 20 does not match bios_jumptable.inc"
  .assert MACHINE_CONFIG = BIOS_MACHINE_CONFIG, lderror, "MACHINE_CONFIG in zeropage.s does not match BIOS_MACHINE_CONFIG in bios_jumptable.inc"
 +.assert BRK_VECTOR = BIOS_BRK_VECTOR, lderror, "BRK_VECTOR in zeropage.s does not match BIOS_BRK_VECTOR in bios_jumptable.inc"
 diff --git a/firmware/bios_jumptable.inc b/firmware/bios_jumptable.inc
-index 6519468..81a2338 100644
+index 051d27e..cb4b417 100644
 --- a/firmware/bios_jumptable.inc
 +++ b/firmware/bios_jumptable.inc
-@@ -43,6 +43,7 @@ BIOS_SERIAL_GETLINE = BIOS_JUMPTABLE + 17*3 ; $8033 read a line into IN_BUF (nul
- GETLINE_NOECHO      = %10000000         ; bit 7: do not echo the typed characters (passwords)
- GETLINE_UPPER       = %01000000         ; bit 6: convert a-z to A-Z
+@@ -45,6 +45,7 @@ GETLINE_UPPER       = %01000000         ; bit 6: convert a-z to A-Z
+ GETLINE_PROMPT      = %00100000         ; bit 5: print the character in X as a prompt at the start of every line
  BIOS_SERIAL_NIBBLE  = BIOS_JUMPTABLE + 18*3 ; $8036 transmit the low nibble of A as one ASCII hex digit (A = the digit on return, X and Y preserved)
-+BIOS_KRUSADER       = BIOS_JUMPTABLE + 19*3 ; $8039 start Krusader, the editor/assembler/disassembler (monitor command K)
+ BIOS_WOZ_RUNLINE    = BIOS_JUMPTABLE + 19*3 ; $8039 run the WozMon line at A (low) / X (high): null-terminated, UPPER CASE, < 255 chars. C=1 line run, C=0 bad input. A, X, Y not preserved. X and K commands do not return
++BIOS_KRUSADER       = BIOS_JUMPTABLE + 20*3 ; $803C start Krusader, the editor/assembler/disassembler (monitor command K)
  
  
  
-@@ -52,9 +53,16 @@ BIOS_MACHINE_CONFIG = $EA
+@@ -54,9 +55,16 @@ BIOS_MACHINE_CONFIG = $EA
  BIOS_CFG_SERIAL     = %00000001         ; bit 0: on board serial port (ACIA) initialized
  BIOS_CFG_VIA1       = %00000010         ; bit 1: VIA 1 found and initialized (the TOCKS clock runs)
  BIOS_CFG_VIA2       = %00000100         ; bit 2: VIA 2 (reserved, nothing sets it yet)
@@ -175,10 +175,10 @@ index 3c6ecd8..b74aa43 100644
      BASHEADER:      load = BASROM,      type = ro, optional = yes;
      VECTORS:        load = BASROM,      type = ro, optional = yes;
 diff --git a/firmware/zeropage.s b/firmware/zeropage.s
-index 93effdb..ab29532 100644
+index 97b06c1..ea054af 100644
 --- a/firmware/zeropage.s
 +++ b/firmware/zeropage.s
-@@ -138,5 +138,7 @@ MACHINE_CONFIG:         ; One bit per peripheral, set when the BIOS found and in
+@@ -140,5 +140,7 @@ MACHINE_CONFIG:         ; One bit per peripheral, set when the BIOS found and in
    .res 1                ; reset clears it. Programs may read it, the bits are BIOS_CFG_* in bios_jumptable.inc.
  GETLINE_FLAGS:         ; Option flags of the serial_getline call in progress (GETLINE_* in bios_jumptable.inc).
    .res 1                ; Set from A on every call, only meaningful while serial_getline runs.
